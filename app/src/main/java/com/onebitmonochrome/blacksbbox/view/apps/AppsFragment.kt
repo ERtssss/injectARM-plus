@@ -340,6 +340,10 @@ class AppsFragment : Fragment() {
                             it.menu.removeItem(R.id.app_freeze_options)
                         }
 
+                        if (data.packageName != ModMenuLauncher.TARGET_PACKAGE) {
+                            it.menu.removeItem(R.id.app_inject)
+                        }
+
                         val isSamsungHealth = data.packageName == "com.sec.android.app.shealth"
                         if (!isSamsungHealth) {
                             it.menu.removeItem(R.id.app_shealth_login_fallback)

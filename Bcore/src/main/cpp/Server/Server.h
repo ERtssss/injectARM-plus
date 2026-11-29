@@ -3,6 +3,7 @@
 
 namespace injectarmplus {
 
+void setTargetPackage(const char *packageName);
 void startServer();
 bool isFeatureEnabled(int feature);
 

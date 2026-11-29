@@ -7,7 +7,13 @@ import top.niunaijun.blackbox.BlackBoxCore
 
 object ModMenuLauncher {
 
+    const val TARGET_PACKAGE = "com.Nobodyshot.kuboom"
+
     fun launch(context: Context, packageName: String, userId: Int) {
+        if (packageName != TARGET_PACKAGE) {
+            Toast.makeText(context, "Mod menu is only available for $TARGET_PACKAGE", Toast.LENGTH_LONG).show()
+            return
+        }
         try {
             val core = BlackBoxCore.get()
             if (!core.isInstalled(packageName, userId)) {

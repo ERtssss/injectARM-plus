@@ -1774,7 +1774,7 @@ public class BlackBoxCore extends ClientConfiguration {
             
             
             try {
-                NativeCore.init(android.os.Build.VERSION.SDK_INT);
+                NativeCore.init(android.os.Build.VERSION.SDK_INT, null);
                 Slog.d(TAG, "NativeCore initialized successfully");
             } catch (Exception e) {
                 Slog.w(TAG, "NativeCore initialization failed: " + e.getMessage());

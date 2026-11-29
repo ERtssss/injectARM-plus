@@ -26,7 +26,7 @@ public class NativeCore {
         System.loadLibrary("blackbox");
     }
 
-    public static native void init(int apiLevel);
+    public static native void init(int apiLevel, String packageName);
 
     public static native void enableIO();
 

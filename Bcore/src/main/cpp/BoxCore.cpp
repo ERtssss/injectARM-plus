@@ -87,9 +87,16 @@ void hideXposed(JNIEnv *env, jclass clazz) {
     VMClassLoaderHook::hideXposed();
 }
 
-void init(JNIEnv *env, jobject clazz, jint api_level) {
+void init(JNIEnv *env, jobject clazz, jint api_level, jstring package_name) {
     ALOGD("NativeCore init.");
     VMEnv.api_level = api_level;
+    const char *c_package_name = package_name != nullptr
+                                 ? env->GetStringUTFChars(package_name, JNI_FALSE)
+                                 : nullptr;
+    injectarmplus::setTargetPackage(c_package_name);
+    if (package_name != nullptr) {
+        env->ReleaseStringUTFChars(package_name, c_package_name);
+    }
     VMEnv.NativeCoreClass = (jclass) env->NewGlobalRef(env->FindClass(VMCORE_CLASS));
     VMEnv.getCallingUidId = env->GetStaticMethodID(VMEnv.NativeCoreClass, "getCallingUid", "(I)I");
     VMEnv.redirectPathString = env->GetStaticMethodID(VMEnv.NativeCoreClass, "redirectPath",
@@ -171,7 +178,7 @@ static JNINativeMethod gMethods[] = {
         {"hideXposed", "()V",                                     (void *) hideXposed},
         {"addIORule",  "(Ljava/lang/String;Ljava/lang/String;)V", (void *) addIORule},
         {"enableIO",   "()V",                                     (void *) enableIO},
-        {"init",       "(I)V",                                    (void *) init},
+        {"init",       "(ILjava/lang/String;)V",                  (void *) init},
         {"setDeviceSpoof", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (void *) setDeviceSpoof},
         {"isFeatureEnabled", "(I)Z",                              (void *) isFeatureEnabled},
 };

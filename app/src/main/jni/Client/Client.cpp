@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <cstring>
 #include <unistd.h>
 
 #include "Includes/Logger.h"
@@ -15,7 +16,11 @@ bool isSConnected() {
 }
 
 bool Send(int mode, int value, bool boolean) {
-    Request request{mode, value, boolean};
+    Request request{};
+    request.Mode = mode;
+    request.value = value;
+    request.boolean = boolean;
+    strncpy(request.package, INJECT_TARGET_PACKAGE, sizeof(request.package) - 1);
     if (!client.send(&request, sizeof(request))) {
         return false;
     }
