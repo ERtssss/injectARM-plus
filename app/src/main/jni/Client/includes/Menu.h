@@ -1,3 +1,6 @@
+#ifndef INJECTARMPLUS_MENU_H
+#define INJECTARMPLUS_MENU_H
+
 bool iconValid, settingsValid, initValid;
 
 //Big letter cause crash
@@ -66,3 +69,5 @@ jobjectArray SettingsList(JNIEnv *env, jobject activityObject) {
 
     return (ret);
 }
+
+#endif

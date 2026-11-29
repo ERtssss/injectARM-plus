@@ -1,3 +1,6 @@
+#ifndef INJECTARMPLUS_SETUP_H
+#define INJECTARMPLUS_SETUP_H
+
 #include <sstream>
 
 #include "Client/includes/Menu.h"
@@ -53,7 +56,7 @@ void startService(JNIEnv *env, jobject ctx) {
 }
 
 void CheckOverlayPermission(JNIEnv *env, jclass, jobject ctx) {
-    LOGI(OBFUSCATE("injectarmplus overlay check"));
+    LOGI("injectarmplus overlay check");
     if (api_level() >= 23) {
         jclass settingsClass = env->FindClass(OBFUSCATE("android/provider/Settings"));
         jmethodID canDraw = env->GetStaticMethodID(settingsClass, OBFUSCATE("canDrawOverlays"),
@@ -73,3 +76,5 @@ void Init(JNIEnv *env, jobject, jobject ctx, jobject title, jobject subtitle) {
     Toast(env, ctx, OBFUSCATE("injectARM+ connected"), 0);
     initValid = true;
 }
+
+#endif

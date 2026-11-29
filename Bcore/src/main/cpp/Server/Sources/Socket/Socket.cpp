@@ -3,10 +3,18 @@
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstring>
+#include <fcntl.h>
 
 bool InjectServerSocket::Create() {
-    listenfd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    return listenfd >= 0;
+    listenfd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (listenfd < 0) {
+        return false;
+    }
+    int flags = fcntl(listenfd, F_GETFD);
+    if (flags >= 0) {
+        fcntl(listenfd, F_SETFD, flags | FD_CLOEXEC);
+    }
+    return true;
 }
 
 bool InjectServerSocket::Bind() {

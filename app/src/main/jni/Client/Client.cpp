@@ -72,7 +72,7 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
 void Changes(JNIEnv *env, jclass, jobject, jint featNum, jstring featName, jint value,
              jboolean boolean, jstring) {
     const char *name = featName != nullptr ? env->GetStringUTFChars(featName, nullptr) : "";
-    LOGD(OBFUSCATE("feature %d %s value=%d bool=%d"), featNum, name, value, boolean);
+    LOGD("feature %d %s value=%d bool=%d", featNum, name, value, boolean);
     if (featName != nullptr) {
         env->ReleaseStringUTFChars(featName, name);
     }

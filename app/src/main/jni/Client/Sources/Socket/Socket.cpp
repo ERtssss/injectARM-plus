@@ -3,10 +3,17 @@
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstring>
+#include <fcntl.h>
 
 bool InjectClientSocket::Create() {
-    sockfd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    sockfd = socket(AF_UNIX, SOCK_STREAM, 0);
     created = sockfd >= 0;
+    if (created) {
+        int flags = fcntl(sockfd, F_GETFD);
+        if (flags >= 0) {
+            fcntl(sockfd, F_SETFD, flags | FD_CLOEXEC);
+        }
+    }
     return created;
 }
 
