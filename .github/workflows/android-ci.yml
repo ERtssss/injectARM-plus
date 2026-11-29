@@ -29,10 +29,12 @@ jobs:
           cache: gradle
 
       - name: Accept Android SDK licenses
-        run: yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+        run: |
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
 
       - name: Install Android SDK packages
-        run: "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"
+        run: |
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
