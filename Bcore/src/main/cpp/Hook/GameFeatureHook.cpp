@@ -2,23 +2,24 @@
 
 #include "../Dobby/dobby.h"
 #include "../Log.h"
+#include "../SDK/Unity/Il2Cpp.h"
 
 #include <atomic>
-#include <cinttypes>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
-#include <limits.h>
 #include <mutex>
 #include <pthread.h>
-#include <string>
 #include <unistd.h>
 #include <vector>
 
 namespace {
 
-const char *kLibrary = "libil2cpp.so";
+const char *kGameImage = "Assembly-CSharp.dll";
+const char *kCoreImage = "UnityEngine.CoreModule.dll";
+const char *kLegacyCoreImage = "UnityEngine.dll";
+const char *kPhysicsImage = "UnityEngine.PhysicsModule.dll";
+const char *kAcNamespace = "CodeStage.AntiCheat.Detectors";
 
 enum FeatureId {
     FeatureNoDeath = 0,
@@ -68,8 +69,29 @@ const uint64_t kHookDie = 1ULL << 11;
 const uint64_t kHookSpeed = 1ULL << 12;
 const uint64_t kHookDamageMul = 1ULL << 13;
 const uint64_t kHookName = 1ULL << 14;
-const uint64_t kHookAntiCheat = 1ULL << 15;
-const uint64_t kHookSkin = 1ULL << 16;
+const uint64_t kHookAcInjectionStart = 1ULL << 15;
+const uint64_t kHookAcInjectionDetected = 1ULL << 16;
+const uint64_t kHookAcInjectionAssemblyLoaded = 1ULL << 17;
+const uint64_t kHookAcInjectionFind = 1ULL << 18;
+const uint64_t kHookAcAssemblyAllowed = 1ULL << 19;
+const uint64_t kHookAcAssemblyHash = 1ULL << 20;
+const uint64_t kHookAcObscuredStart = 1ULL << 21;
+const uint64_t kHookAcObscuredDetected = 1ULL << 22;
+const uint64_t kHookAcSpeedStart = 1ULL << 23;
+const uint64_t kHookAcWallStart = 1ULL << 24;
+const uint64_t kHookAcWallInit = 1ULL << 25;
+const uint64_t kHookAcWallDetect = 1ULL << 26;
+const uint64_t kHookAcAcmSlow = 1ULL << 27;
+const uint64_t kHookAcAcmMy = 1ULL << 28;
+const uint64_t kHookAcAcmStatic = 1ULL << 29;
+const uint64_t kHookAcAcmPrepare = 1ULL << 30;
+const uint64_t kHookAcBanned = 1ULL << 31;
+const uint64_t kHookAntiCheat = kHookAcInjectionStart | kHookAcInjectionDetected |
+        kHookAcInjectionAssemblyLoaded | kHookAcInjectionFind | kHookAcAssemblyAllowed |
+        kHookAcAssemblyHash | kHookAcObscuredStart | kHookAcObscuredDetected |
+        kHookAcSpeedStart | kHookAcWallStart | kHookAcWallInit | kHookAcWallDetect |
+        kHookAcAcmSlow | kHookAcAcmMy | kHookAcAcmStatic | kHookAcAcmPrepare | kHookAcBanned;
+const uint64_t kHookSkin = 1ULL << 32;
 
 std::atomic<bool> gNoDeath(false);
 std::atomic<bool> gInfiniteAmmo(false);
@@ -129,7 +151,7 @@ float gSavedGroundY = 0.0f;
 float gSpinAngle = 0.0f;
 JavaVM *gVm = nullptr;
 
-std::atomic<uintptr_t> gBase(0);
+std::atomic<bool> gIl2CppReady(false);
 std::atomic<bool> gFunctionsResolved(false);
 std::atomic<bool> gInstallerStarted(false);
 std::atomic<uint64_t> gPendingHooks(0);
@@ -143,8 +165,8 @@ void *(*getComponentTransform)(void *component) = nullptr;
 Vec3 (*getTransformPosition)(void *transform) = nullptr;
 void (*setTransformPosition)(void *transform, Vec3 position) = nullptr;
 void (*setTransformRotation)(void *transform, Quat rotation) = nullptr;
-void (*getLocalScale)(void *transform, Vec3 *out) = nullptr;
-void (*setLocalScale)(void *transform, Vec3 *scale) = nullptr;
+Vec3 (*getLocalScale)(void *transform) = nullptr;
+void (*setLocalScale)(void *transform, Vec3 scale) = nullptr;
 Quat (*lookRotation)(Vec3 forward) = nullptr;
 Vec3 (*worldToScreenPoint)(void *camera, Vec3 position) = nullptr;
 int (*getScreenWidth)() = nullptr;
@@ -158,6 +180,36 @@ void (*glVertex3)(float x, float y, float z) = nullptr;
 void (*glEnd)() = nullptr;
 void (*setDetectCollisions)(void *controller, bool value) = nullptr;
 void (*createShot)(void *player, Vec3 origin, Vec3 direction, int numWeapon) = nullptr;
+
+void *addrPlayerStart = nullptr;
+void *addrPlayerUpdate = nullptr;
+void *addrLocalUpdate = nullptr;
+void *addrWeaponUpdate = nullptr;
+void *addrPlayerLateUpdate = nullptr;
+void *addrEnemyLateUpdate = nullptr;
+void *addrBotUpdate = nullptr;
+void *addrFireOnPostRender = nullptr;
+void *addrCCMove = nullptr;
+void *addrCCGrounded = nullptr;
+void *addrGetPlayerName = nullptr;
+void *addrInjectionStart = nullptr;
+void *addrInjectionDetected = nullptr;
+void *addrInjectionAssemblyLoaded = nullptr;
+void *addrInjectionFind = nullptr;
+void *addrAssemblyAllowed = nullptr;
+void *addrAssemblyHash = nullptr;
+void *addrObscuredStart = nullptr;
+void *addrObscuredDetected = nullptr;
+void *addrSpeedStart = nullptr;
+void *addrWallStart = nullptr;
+void *addrWallInit = nullptr;
+void *addrWallDetect = nullptr;
+void *addrAcmSlow = nullptr;
+void *addrAcmMy = nullptr;
+void *addrAcmStatic = nullptr;
+void *addrAcmPrepare = nullptr;
+void *addrBanned = nullptr;
+void *addrSkin = nullptr;
 
 jstring (*oldGetPlayerName)(void *instance) = nullptr;
 void (*oldApplyDamage)(void *instance, void *dm) = nullptr;
@@ -232,85 +284,145 @@ void acBanned(void *t, int reason);
 unsigned int acHash(void *buf, int len, unsigned int seed);
 bool acSkinTrue(void *instance);
 
-uintptr_t findLibrary(const char *library) {
-    char line[1024];
-    FILE *maps = fopen("/proc/self/maps", "r");
-    if (maps == nullptr) {
-        return 0;
+struct HookSpec {
+    uint64_t bit;
+    void **target;
+    void *replacement;
+    void **original;
+};
+
+HookSpec gHookSpecs[] = {
+    {kHookPlayerStart, &addrPlayerStart, reinterpret_cast<void *>(playerStart), reinterpret_cast<void **>(&oldPlayerStart)},
+    {kHookPlayerUpdate, &addrPlayerUpdate, reinterpret_cast<void *>(playerUpdate), reinterpret_cast<void **>(&oldPlayerUpdate)},
+    {kHookLocalUpdate, &addrLocalUpdate, reinterpret_cast<void *>(localUpdate), reinterpret_cast<void **>(&oldLocalUpdate)},
+    {kHookWeaponUpdate, &addrWeaponUpdate, reinterpret_cast<void *>(weaponUpdate), reinterpret_cast<void **>(&oldWeaponUpdate)},
+    {kHookPlayerLate, &addrPlayerLateUpdate, reinterpret_cast<void *>(playerLateUpdate), reinterpret_cast<void **>(&oldPlayerLateUpdate)},
+    {kHookEnemyLate, &addrEnemyLateUpdate, reinterpret_cast<void *>(enemyLateUpdate), reinterpret_cast<void **>(&oldEnemyLateUpdate)},
+    {kHookBot, &addrBotUpdate, reinterpret_cast<void *>(botUpdate), reinterpret_cast<void **>(&oldBotUpdate)},
+    {kHookFire, &addrFireOnPostRender, reinterpret_cast<void *>(fireOnPostRender), reinterpret_cast<void **>(&oldFireOnPostRender)},
+    {kHookMove, &addrCCMove, reinterpret_cast<void *>(ccMove), reinterpret_cast<void **>(&oldCCMove)},
+    {kHookGrounded, &addrCCGrounded, reinterpret_cast<void *>(ccGrounded), reinterpret_cast<void **>(&oldCCGrounded)},
+    {kHookDamage, nullptr, reinterpret_cast<void *>(applyDamage), reinterpret_cast<void **>(&oldApplyDamage)},
+    {kHookDie, nullptr, reinterpret_cast<void *>(die), reinterpret_cast<void **>(&oldDie)},
+    {kHookSpeed, nullptr, reinterpret_cast<void *>(getNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed)},
+    {kHookDamageMul, nullptr, reinterpret_cast<void *>(getDamageMul), reinterpret_cast<void **>(&oldGetDamageMul)},
+    {kHookName, &addrGetPlayerName, reinterpret_cast<void *>(getPlayerName), reinterpret_cast<void **>(&oldGetPlayerName)},
+    {kHookAcInjectionStart, &addrInjectionStart, reinterpret_cast<void *>(acInjectionStart), reinterpret_cast<void **>(&oldInjectionStart)},
+    {kHookAcInjectionDetected, &addrInjectionDetected, reinterpret_cast<void *>(acInjectionDetected), reinterpret_cast<void **>(&oldInjectionDetected)},
+    {kHookAcInjectionAssemblyLoaded, &addrInjectionAssemblyLoaded, reinterpret_cast<void *>(acInjectionAssemblyLoaded), reinterpret_cast<void **>(&oldInjectionAssemblyLoaded)},
+    {kHookAcInjectionFind, &addrInjectionFind, reinterpret_cast<void *>(acInjectionFind), reinterpret_cast<void **>(&oldInjectionFind)},
+    {kHookAcAssemblyAllowed, &addrAssemblyAllowed, reinterpret_cast<void *>(acAssemblyAllowed), reinterpret_cast<void **>(&oldAssemblyAllowed)},
+    {kHookAcAssemblyHash, &addrAssemblyHash, reinterpret_cast<void *>(acAssemblyHash), reinterpret_cast<void **>(&oldAssemblyHash)},
+    {kHookAcObscuredStart, &addrObscuredStart, reinterpret_cast<void *>(acObscuredStart), reinterpret_cast<void **>(&oldObscuredStart)},
+    {kHookAcObscuredDetected, &addrObscuredDetected, reinterpret_cast<void *>(acObscuredDetected), reinterpret_cast<void **>(&oldObscuredDetected)},
+    {kHookAcSpeedStart, &addrSpeedStart, reinterpret_cast<void *>(acSpeedStart), reinterpret_cast<void **>(&oldSpeedStart)},
+    {kHookAcWallStart, &addrWallStart, reinterpret_cast<void *>(acWallStart), reinterpret_cast<void **>(&oldWallStart)},
+    {kHookAcWallInit, &addrWallInit, reinterpret_cast<void *>(acWallInit), reinterpret_cast<void **>(&oldWallInit)},
+    {kHookAcWallDetect, &addrWallDetect, reinterpret_cast<void *>(acWallDetect), reinterpret_cast<void **>(&oldWallDetect)},
+    {kHookAcAcmSlow, &addrAcmSlow, reinterpret_cast<void *>(acacmSlow), reinterpret_cast<void **>(&oldacmSlow)},
+    {kHookAcAcmMy, &addrAcmMy, reinterpret_cast<void *>(acacmMy), reinterpret_cast<void **>(&oldacmMy)},
+    {kHookAcAcmStatic, &addrAcmStatic, reinterpret_cast<void *>(acacmStatic), reinterpret_cast<void **>(&oldacmStatic)},
+    {kHookAcAcmPrepare, &addrAcmPrepare, reinterpret_cast<void *>(acacmPrepare), reinterpret_cast<void **>(&oldacmPrepare)},
+    {kHookAcBanned, &addrBanned, reinterpret_cast<void *>(acBanned), reinterpret_cast<void **>(&oldBanned)},
+    {kHookSkin, &addrSkin, reinterpret_cast<void *>(acSkinTrue), reinterpret_cast<void **>(&gSkinHookOrigin)},
+};
+
+void *resolveGame(const char *clazz, const char *name, int args) {
+    return Il2CppGetMethodOffset(kGameImage, "", clazz, name, args);
+}
+
+void *resolveCore(const char *clazz, const char *name, int args) {
+    void *address = Il2CppGetMethodOffset(kCoreImage, "UnityEngine", clazz, name, args);
+    if (address == nullptr) {
+        address = Il2CppGetMethodOffset(kLegacyCoreImage, "UnityEngine", clazz, name, args);
     }
-    uintptr_t address = 0;
-    while (fgets(line, sizeof(line), maps) != nullptr) {
-        uintptr_t start = 0;
-        uintptr_t end = 0;
-        char flags[8] = {0};
-        char path[PATH_MAX] = {0};
-        if (sscanf(line, "%" SCNxPTR "-%" SCNxPTR " %7s %*x %*x:%*x %*u %s",
-                   &start, &end, flags, path) != 4) {
-            continue;
-        }
-        if (strstr(flags, "r-xp") == nullptr || strstr(path, library) == nullptr) {
-            continue;
-        }
-        address = start;
-        break;
-    }
-    fclose(maps);
     return address;
 }
 
+void *resolvePhysics(const char *clazz, const char *name, int args) {
+    void *address = Il2CppGetMethodOffset(kPhysicsImage, "UnityEngine", clazz, name, args);
+    if (address == nullptr) {
+        address = resolveCore(clazz, name, args);
+    }
+    return address;
+}
+
+void *resolveAc(const char *clazz, const char *name, int args) {
+    return Il2CppGetMethodOffset(kGameImage, kAcNamespace, clazz, name, args);
+}
+
 void resolveFunctions() {
-    if (gFunctionsResolved.load()) {
-        return;
-    }
-    uintptr_t base = gBase.load();
-    if (base == 0) {
-        base = findLibrary(kLibrary);
-        gBase.store(base);
-    }
-    if (base == 0) {
+    if (!gIl2CppReady.load() || gFunctionsResolved.load()) {
         return;
     }
 
-#if defined(__aarch64__)
-    isLocalPlayer = reinterpret_cast<bool (*)(void *)>(base + 0x1867ECC);
-    setObscuredInt = reinterpret_cast<void (*)(void *, int)>(base + 0x1971BB0);
-    getMainCamera = reinterpret_cast<void *(*)()>(base + 0x2F278F8);
-    getComponentTransform = reinterpret_cast<void *(*)(void *)>(base + 0x2F5029C);
-    getTransformPosition = reinterpret_cast<Vec3 (*)(void *)>(base + 0x2F5C76C);
-    setTransformPosition = reinterpret_cast<void (*)(void *, Vec3)>(base + 0x2F5C80C);
-    setTransformRotation = reinterpret_cast<void (*)(void *, Quat)>(base + 0x2F5CA94);
-    getLocalScale = reinterpret_cast<void (*)(void *, Vec3 *)>(base + 0x2F5CED4);
-    setLocalScale = reinterpret_cast<void (*)(void *, Vec3 *)>(base + 0x2F5CF6C);
-    lookRotation = reinterpret_cast<Quat (*)(Vec3)>(base + 0x2F49160);
-    worldToScreenPoint = reinterpret_cast<Vec3 (*)(void *, Vec3)>(base + 0x2F273E0);
-    getScreenWidth = reinterpret_cast<int (*)()>(base + 0x2F305FC);
-    getScreenHeight = reinterpret_cast<int (*)()>(base + 0x2F30624);
-    glPushMatrix = reinterpret_cast<void (*)()>(base + 0x2F32468);
-    glPopMatrix = reinterpret_cast<void (*)()>(base + 0x2F32490);
-    glLoadPixelMatrix = reinterpret_cast<void (*)(float, float, float, float)>(base + 0x2F326A8);
-    glColor = reinterpret_cast<void (*)(FeatureColor)>(base + 0x2F322AC);
-    glBegin = reinterpret_cast<void (*)(int)>(base + 0x2F32700);
-    glVertex3 = reinterpret_cast<void (*)(float, float, float)>(base + 0x2F320B4);
-    glEnd = reinterpret_cast<void (*)()>(base + 0x2F3273C);
-    setDetectCollisions = reinterpret_cast<void (*)(void *, bool)>(base + 0x2F9F8AC);
-    createShot = reinterpret_cast<void (*)(void *, Vec3, Vec3, int)>(base + 0x187CB9C);
-#endif
+    isLocalPlayer = reinterpret_cast<bool (*)(void *)>(resolveGame("PlayerScript", "get_islocal", 0));
+    getMainCamera = reinterpret_cast<void *(*)()>(resolveCore("Camera", "get_main", 0));
+    getComponentTransform = reinterpret_cast<void *(*)(void *)>(resolveCore("Component", "get_transform", 0));
+    getTransformPosition = reinterpret_cast<Vec3 (*)(void *)>(resolveCore("Transform", "get_position", 0));
+    setTransformPosition = reinterpret_cast<void (*)(void *, Vec3)>(resolveCore("Transform", "set_position", 1));
+    setTransformRotation = reinterpret_cast<void (*)(void *, Quat)>(resolveCore("Transform", "set_rotation", 1));
+    getLocalScale = reinterpret_cast<Vec3 (*)(void *)>(resolveCore("Transform", "get_localScale", 0));
+    setLocalScale = reinterpret_cast<void (*)(void *, Vec3)>(resolveCore("Transform", "set_localScale", 1));
+    lookRotation = reinterpret_cast<Quat (*)(Vec3)>(resolveCore("Quaternion", "LookRotation", 1));
+    worldToScreenPoint = reinterpret_cast<Vec3 (*)(void *, Vec3)>(resolveCore("Camera", "WorldToScreenPoint", 1));
+    getScreenWidth = reinterpret_cast<int (*)()>(resolveCore("Screen", "get_width", 0));
+    getScreenHeight = reinterpret_cast<int (*)()>(resolveCore("Screen", "get_height", 0));
+    glPushMatrix = reinterpret_cast<void (*)()>(resolveCore("GL", "PushMatrix", 0));
+    glPopMatrix = reinterpret_cast<void (*)()>(resolveCore("GL", "PopMatrix", 0));
+    glLoadPixelMatrix = reinterpret_cast<void (*)(float, float, float, float)>(resolveCore("GL", "LoadPixelMatrix", 4));
+    glColor = reinterpret_cast<void (*)(FeatureColor)>(resolveCore("GL", "Color", 1));
+    glBegin = reinterpret_cast<void (*)(int)>(resolveCore("GL", "Begin", 1));
+    glVertex3 = reinterpret_cast<void (*)(float, float, float)>(resolveCore("GL", "Vertex3", 3));
+    glEnd = reinterpret_cast<void (*)()>(resolveCore("GL", "End", 0));
+    setDetectCollisions = reinterpret_cast<void (*)(void *, bool)>(resolvePhysics("CharacterController", "set_detectCollisions", 1));
+    createShot = reinterpret_cast<void (*)(void *, Vec3, Vec3, int)>(resolveGame("PlayerScript", "CreateShot", 3));
+
+    addrPlayerStart = resolveGame("PlayerScript", "Start", 0);
+    addrPlayerUpdate = resolveGame("PlayerScript", "Update", 0);
+    addrLocalUpdate = resolveGame("PlayerScript", "LocalUpdate", 0);
+    addrWeaponUpdate = resolveGame("WeaponScript", "Update", 0);
+    addrPlayerLateUpdate = resolveGame("PlayerScript", "LateUpdate", 0);
+    addrEnemyLateUpdate = resolveGame("EnemyScript", "LateUpdate", 0);
+    addrBotUpdate = resolveGame("BotScript", "Update", 0);
+    addrFireOnPostRender = resolveCore("Camera", "FireOnPostRender", 1);
+    addrCCMove = resolvePhysics("CharacterController", "Move", 1);
+    addrCCGrounded = resolvePhysics("CharacterController", "get_isGrounded", 0);
+    addrGetPlayerName = resolveGame("PlayerScript", "get_playerName", 0);
+
+    addrInjectionStart = resolveAc("InjectionDetector", "StartDetectionInternal", 1);
+    addrInjectionDetected = resolveAc("InjectionDetector", "OnInjectionDetected", 0);
+    addrInjectionAssemblyLoaded = resolveAc("InjectionDetector", "OnNewAssemblyLoaded", 2);
+    addrInjectionFind = resolveAc("InjectionDetector", "FindInjectionInCurrentAssemblies", 0);
+    addrAssemblyAllowed = resolveAc("InjectionDetector", "AssemblyAllowed", 1);
+    addrAssemblyHash = resolveAc("InjectionDetector", "GetAssemblyHash", 1);
+    addrObscuredStart = resolveAc("ObscuredCheatingDetector", "StartDetectionInternal", 1);
+    addrObscuredDetected = resolveAc("ObscuredCheatingDetector", "OnCheatingDetected", 0);
+    addrSpeedStart = resolveAc("SpeedHackDetector", "StartDetectionInternal", 4);
+    addrWallStart = resolveAc("WallHackDetector", "StartDetectionInternal", 2);
+    addrWallInit = resolveAc("WallHackDetector", "InitDetector", 0);
+    addrWallDetect = resolveAc("WallHackDetector", "Detect", 0);
+    addrAcmSlow = resolveGame("ACMON", "SlowUpdate", 0);
+    addrAcmMy = resolveGame("ACMON", "MyUpdate", 0);
+    addrAcmStatic = resolveGame("ACMON", "StaticUpdate", 0);
+    addrAcmPrepare = resolveGame("ACMON", "Prepare", 0);
+    addrBanned = resolveGame("ObjectsHolderScript", "Banned", 1);
+    addrSkin = resolveGame("SkinDescObj", "get_hasItem", 0);
+
     gFunctionsResolved.store(true);
 }
 
-bool hookAt(uintptr_t offset, void *replacement, void **original) {
-    uintptr_t base = gBase.load();
-    if (base == 0) {
+bool hookAt(void *target, void *replacement, void **original) {
+    if (target == nullptr) {
         return false;
     }
-    return DobbyHook(reinterpret_cast<void *>(base + offset), replacement, original) == 0;
+    return DobbyHook(target, replacement, original) == 0;
 }
 
 void tryInstallHooks() {
-    if (gBase.load() == 0) {
+    if (!gFunctionsResolved.load()) {
         return;
     }
-    resolveFunctions();
 
     std::lock_guard<std::mutex> lock(gHookMutex);
     uint64_t pending = gPendingHooks.load();
@@ -320,79 +432,14 @@ void tryInstallHooks() {
         return;
     }
 
-#if defined(__aarch64__)
-    if ((wanted & kHookPlayerStart) && hookAt(0x186A590, reinterpret_cast<void *>(playerStart), reinterpret_cast<void **>(&oldPlayerStart))) {
-        installed |= kHookPlayerStart;
+    for (const HookSpec &spec : gHookSpecs) {
+        if ((wanted & spec.bit) == 0 || spec.target == nullptr || *spec.target == nullptr) {
+            continue;
+        }
+        if (hookAt(*spec.target, spec.replacement, spec.original)) {
+            installed |= spec.bit;
+        }
     }
-    if ((wanted & kHookPlayerUpdate) && hookAt(0x187E32C, reinterpret_cast<void *>(playerUpdate), reinterpret_cast<void **>(&oldPlayerUpdate))) {
-        installed |= kHookPlayerUpdate;
-    }
-    if ((wanted & kHookLocalUpdate) && hookAt(0x18741DC, reinterpret_cast<void *>(localUpdate), reinterpret_cast<void **>(&oldLocalUpdate))) {
-        installed |= kHookLocalUpdate;
-    }
-    if ((wanted & kHookWeaponUpdate) && hookAt(0x18D7854, reinterpret_cast<void *>(weaponUpdate), reinterpret_cast<void **>(&oldWeaponUpdate))) {
-        installed |= kHookWeaponUpdate;
-    }
-    if ((wanted & kHookPlayerLate) && hookAt(0x187FC48, reinterpret_cast<void *>(playerLateUpdate), reinterpret_cast<void **>(&oldPlayerLateUpdate))) {
-        installed |= kHookPlayerLate;
-    }
-    if ((wanted & kHookEnemyLate) && hookAt(0x1820940, reinterpret_cast<void *>(enemyLateUpdate), reinterpret_cast<void **>(&oldEnemyLateUpdate))) {
-        installed |= kHookEnemyLate;
-    }
-    if ((wanted & kHookBot) && hookAt(0x1898A6C, reinterpret_cast<void *>(botUpdate), reinterpret_cast<void **>(&oldBotUpdate))) {
-        installed |= kHookBot;
-    }
-    if ((wanted & kHookFire) && hookAt(0x2F27FA4, reinterpret_cast<void *>(fireOnPostRender), reinterpret_cast<void **>(&oldFireOnPostRender))) {
-        installed |= kHookFire;
-    }
-    if ((wanted & kHookMove) && hookAt(0x2F9F43C, reinterpret_cast<void *>(ccMove), reinterpret_cast<void **>(&oldCCMove))) {
-        installed |= kHookMove;
-    }
-    if ((wanted & kHookGrounded) && hookAt(0x2F9F574, reinterpret_cast<void *>(ccGrounded), reinterpret_cast<void **>(&oldCCGrounded))) {
-        installed |= kHookGrounded;
-    }
-    if ((wanted & kHookDamage) && hookAt(0x187A4EC, reinterpret_cast<void *>(applyDamage), reinterpret_cast<void **>(&oldApplyDamage))) {
-        installed |= kHookDamage;
-    }
-    if ((wanted & kHookDie) && hookAt(0x188B3B4, reinterpret_cast<void *>(die), reinterpret_cast<void **>(&oldDie))) {
-        installed |= kHookDie;
-    }
-    if ((wanted & kHookSpeed) && hookAt(0x1868304, reinterpret_cast<void *>(getNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed))) {
-        installed |= kHookSpeed;
-    }
-    if ((wanted & kHookDamageMul) && hookAt(0x187390C, reinterpret_cast<void *>(getDamageMul), reinterpret_cast<void **>(&oldGetDamageMul))) {
-        installed |= kHookDamageMul;
-    }
-    if ((wanted & kHookName) && hookAt(0x1868F80, reinterpret_cast<void *>(getPlayerName), reinterpret_cast<void **>(&oldGetPlayerName))) {
-        installed |= kHookName;
-    }
-    if (wanted & kHookAntiCheat) {
-        bool ok = true;
-        ok = hookAt(0x19C676C, reinterpret_cast<void *>(acInjectionStart), reinterpret_cast<void **>(&oldInjectionStart)) && ok;
-        ok = hookAt(0x19C7070, reinterpret_cast<void *>(acInjectionDetected), reinterpret_cast<void **>(&oldInjectionDetected)) && ok;
-        ok = hookAt(0x19C746C, reinterpret_cast<void *>(acInjectionAssemblyLoaded), reinterpret_cast<void **>(&oldInjectionAssemblyLoaded)) && ok;
-        ok = hookAt(0x19C70B4, reinterpret_cast<void *>(acInjectionFind), reinterpret_cast<void **>(&oldInjectionFind)) && ok;
-        ok = hookAt(0x19C749C, reinterpret_cast<void *>(acAssemblyAllowed), reinterpret_cast<void **>(&oldAssemblyAllowed)) && ok;
-        ok = hookAt(0x19C79E4, reinterpret_cast<void *>(acObscuredStart), reinterpret_cast<void **>(&oldObscuredStart)) && ok;
-        ok = hookAt(0x19C7F1C, reinterpret_cast<void *>(acObscuredDetected), reinterpret_cast<void **>(&oldObscuredDetected)) && ok;
-        ok = hookAt(0x19C82C8, reinterpret_cast<void *>(acSpeedStart), reinterpret_cast<void **>(&oldSpeedStart)) && ok;
-        ok = hookAt(0x19C8FA0, reinterpret_cast<void *>(acWallStart), reinterpret_cast<void **>(&oldWallStart)) && ok;
-        ok = hookAt(0x19C935C, reinterpret_cast<void *>(acWallInit), reinterpret_cast<void **>(&oldWallInit)) && ok;
-        ok = hookAt(0x19C9DFC, reinterpret_cast<void *>(acWallDetect), reinterpret_cast<void **>(&oldWallDetect)) && ok;
-        ok = hookAt(0x17733C4, reinterpret_cast<void *>(acacmSlow), reinterpret_cast<void **>(&oldacmSlow)) && ok;
-        ok = hookAt(0x1773624, reinterpret_cast<void *>(acacmMy), reinterpret_cast<void **>(&oldacmMy)) && ok;
-        ok = hookAt(0x1773B4C, reinterpret_cast<void *>(acacmStatic), reinterpret_cast<void **>(&oldacmStatic)) && ok;
-        ok = hookAt(0x1773A94, reinterpret_cast<void *>(acacmPrepare), reinterpret_cast<void **>(&oldacmPrepare)) && ok;
-        ok = hookAt(0x185FF24, reinterpret_cast<void *>(acBanned), reinterpret_cast<void **>(&oldBanned)) && ok;
-        (void)ok;
-        installed |= kHookAntiCheat;
-    }
-    if ((wanted & kHookSkin) && hookAt(0x17C7888, reinterpret_cast<void *>(acSkinTrue), reinterpret_cast<void **>(&gSkinHookOrigin))) {
-        installed |= kHookSkin;
-    }
-#else
-    (void)wanted;
-#endif
     gInstalledHooks.store(installed);
 }
 
@@ -402,16 +449,18 @@ void requestHooks(uint64_t hooks) {
 }
 
 void *gameHookThread(void *) {
+    Il2CppAttach();
+    gIl2CppReady.store(true);
     for (int attempt = 0; attempt < 300; ++attempt) {
-        if (gBase.load() == 0) {
-            gBase.store(findLibrary(kLibrary));
+        if (!Il2CppIsAssembliesLoaded()) {
+            sleep(1);
+            continue;
         }
-        if (gBase.load() != 0) {
-            resolveFunctions();
-            tryInstallHooks();
+        resolveFunctions();
+        tryInstallHooks();
+        if (gFunctionsResolved.load()) {
             return nullptr;
         }
-        sleep(1);
     }
     return nullptr;
 }
@@ -508,13 +557,12 @@ void applySpinAndGiant(void *entity, void *psOverride) {
         setTransformRotation(transform, makeSpinQuat(gSpinAngle));
     }
     if (gGiantEnemy.load() && getLocalScale != nullptr && setLocalScale != nullptr) {
-        Vec3 scale{0.0f, 0.0f, 0.0f};
-        getLocalScale(transform, &scale);
+        Vec3 scale = getLocalScale(transform);
         float size = gGiantSize.load();
         scale.x = size;
         scale.y = size;
         scale.z = size;
-        setLocalScale(transform, &scale);
+        setLocalScale(transform, scale);
     }
 }
 

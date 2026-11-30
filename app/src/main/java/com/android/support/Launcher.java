@@ -16,6 +16,7 @@ public class Launcher extends Service {
     public void onCreate() {
         super.onCreate();
 
+        ModAutoUpdater.start(this);
         menu = new Menu(this);
         menu.SetWindowManagerWindowService();
         menu.ShowMenu();

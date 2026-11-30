@@ -12,6 +12,7 @@ public class Preferences {
     private static SharedPreferences sharedPreferences;
     private static Preferences prefsInstance;
     public static Context context;
+    public static Context zc01;
     public static boolean loadPref, isExpanded;
 
     private static final String LENGTH = "_length";
@@ -48,6 +49,22 @@ public class Preferences {
         return 0;
     }
 
+    public static long loadPrefLong(String featureName, int featureNum) {
+        Context target = zc01 != null ? zc01 : context;
+        if (loadPref) {
+            long value = Preferences.with(target).readLong(String.valueOf(featureNum));
+            Changes(target, featureNum, featureName, (int) value, false, null);
+            return value;
+        }
+        return 0L;
+    }
+
+    public static void changeFeatureLong(String featureName, int featureNum, long value) {
+        Context target = zc01 != null ? zc01 : context;
+        Preferences.with(target).writeLong(String.valueOf(featureNum), value);
+        Changes(target, featureNum, featureName, (int) value, false, null);
+    }
+
     public static boolean loadPrefBool(String featureName, int featureNum, boolean bDef) {
         boolean bool = Preferences.with(context).readBoolean(featureNum, bDef);
         if (featureNum == -1) {
@@ -74,6 +91,8 @@ public class Preferences {
     }
 
     private Preferences(Context context) {
+        Preferences.context = context;
+        Preferences.zc01 = context;
         sharedPreferences = context.getApplicationContext().getSharedPreferences(
                 context.getPackageName() + "_preferences",
                 Context.MODE_PRIVATE
@@ -81,6 +100,8 @@ public class Preferences {
     }
 
     private Preferences(Context context, String preferencesName) {
+        Preferences.context = context;
+        Preferences.zc01 = context;
         sharedPreferences = context.getApplicationContext().getSharedPreferences(
                 preferencesName,
                 Context.MODE_PRIVATE

@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <cstdio>
 #include <cstring>
 #include <unistd.h>
 
@@ -55,6 +56,22 @@ jboolean JNICALL MenuIsConnected(JNIEnv *, jobject) {
 
 void JNICALL MenuInitServer(JNIEnv *, jobject) {
     startClient();
+}
+
+jboolean JNICALL MenuIsGameLibLoaded(JNIEnv *, jobject) {
+    FILE *maps = fopen("/proc/self/maps", "r");
+    if (maps == nullptr) {
+        return JNI_FALSE;
+    }
+    char line[512];
+    while (fgets(line, sizeof(line), maps) != nullptr) {
+        if (strstr(line, "libil2cpp.so") != nullptr) {
+            fclose(maps);
+            return JNI_TRUE;
+        }
+    }
+    fclose(maps);
+    return JNI_FALSE;
 }
 
 void JNICALL MenuStop(JNIEnv *, jobject) {
@@ -121,6 +138,7 @@ int RegisterMenu(JNIEnv *env) {
             {OBFUSCATE("SettingsList"), OBFUSCATE("()[Ljava/lang/String;"), reinterpret_cast<void *>(SettingsList)},
             {OBFUSCATE("GetFeatureList"), OBFUSCATE("()[Ljava/lang/String;"), reinterpret_cast<void *>(GetFeatureList)},
             {OBFUSCATE("IsConnected"), OBFUSCATE("()Z"), reinterpret_cast<void *>(MenuIsConnected)},
+            {OBFUSCATE("IsGameLibLoaded"), OBFUSCATE("()Z"), reinterpret_cast<void *>(MenuIsGameLibLoaded)},
             {OBFUSCATE("InitServer"), OBFUSCATE("()V"), reinterpret_cast<void *>(MenuInitServer)},
             {OBFUSCATE("Stop"), OBFUSCATE("()V"), reinterpret_cast<void *>(MenuStop)},
     };
