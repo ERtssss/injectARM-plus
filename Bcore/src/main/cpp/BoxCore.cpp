@@ -5,6 +5,7 @@
 #include "BoxCore.h"
 #include "Log.h"
 #include "IO.h"
+#include "ImGui/ImGuiOverlay.h"
 #include <jni.h>
 #include <JniHook/JniHook.h>
 #include <Hook/VMClassLoaderHook.h>
@@ -94,6 +95,7 @@ void init(JNIEnv *env, jobject clazz, jint api_level, jstring package_name) {
                                  ? env->GetStringUTFChars(package_name, JNI_FALSE)
                                  : nullptr;
     injectarmplus::setTargetPackage(c_package_name);
+    injectarmplus::startImGui(c_package_name);
     if (package_name != nullptr) {
         env->ReleaseStringUTFChars(package_name, c_package_name);
     }

@@ -100,4 +100,13 @@ bool isFeatureEnabled(int feature) {
     return false;
 }
 
+void setFeatureEnabled(int feature, bool enabled) {
+    if (!gCurrentPackageTarget.load()) {
+        return;
+    }
+    if (feature == 2) {
+        gFeatureStop.store(enabled);
+    }
+}
+
 }
