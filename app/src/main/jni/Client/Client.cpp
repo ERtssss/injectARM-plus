@@ -58,20 +58,32 @@ void JNICALL MenuInitServer(JNIEnv *, jobject) {
     startClient();
 }
 
-jboolean JNICALL MenuIsGameLibLoaded(JNIEnv *, jobject) {
+jstring JNICALL MenuDiag(JNIEnv *env, jobject) {
+    bool il2cpp = findLibraryInMaps("libil2cpp.so");
+    bool unity = findLibraryInMaps("libunity.so");
+    char buffer[256];
+    snprintf(buffer, sizeof(buffer), "il2cpp:%d unity:%d sock:%d", il2cpp ? 1 : 0, unity ? 1 : 0, client.connected ? 1 : 0);
+    return env->NewStringUTF(buffer);
+}
+
+bool findLibraryInMaps(const char *name) {
     FILE *maps = fopen("/proc/self/maps", "r");
     if (maps == nullptr) {
-        return JNI_FALSE;
+        return false;
     }
     char line[512];
     while (fgets(line, sizeof(line), maps) != nullptr) {
-        if (strstr(line, "libil2cpp.so") != nullptr) {
+        if (strstr(line, name) != nullptr) {
             fclose(maps);
-            return JNI_TRUE;
+            return true;
         }
     }
     fclose(maps);
-    return JNI_FALSE;
+    return false;
+}
+
+jboolean JNICALL MenuIsGameLibLoaded(JNIEnv *, jobject) {
+    return findLibraryInMaps("libil2cpp.so") ? JNI_TRUE : JNI_FALSE;
 }
 
 void JNICALL MenuStop(JNIEnv *, jobject) {
@@ -138,6 +150,7 @@ int RegisterMenu(JNIEnv *env) {
             {OBFUSCATE("GetFeatureList"), OBFUSCATE("()[Ljava/lang/String;"), reinterpret_cast<void *>(GetFeatureList)},
             {OBFUSCATE("IsConnected"), OBFUSCATE("()Z"), reinterpret_cast<void *>(MenuIsConnected)},
             {OBFUSCATE("IsGameLibLoaded"), OBFUSCATE("()Z"), reinterpret_cast<void *>(MenuIsGameLibLoaded)},
+            {OBFUSCATE("Diag"), OBFUSCATE("()Ljava/lang/String;"), reinterpret_cast<void *>(MenuDiag)},
             {OBFUSCATE("InitServer"), OBFUSCATE("()V"), reinterpret_cast<void *>(MenuInitServer)},
             {OBFUSCATE("Stop"), OBFUSCATE("()V"), reinterpret_cast<void *>(MenuStop)},
     };

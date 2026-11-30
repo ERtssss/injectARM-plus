@@ -152,6 +152,8 @@ public class Menu {
 
     native void InitServer();
 
+    native String Diag();
+
     native String[] SettingsList();
 
     native boolean IsConnected();
@@ -392,6 +394,14 @@ public class Menu {
         zc61.setText(MENU_TITLE);
         zc61.setTextColor(Color.WHITE);
         subTitle.setText(Html.fromHtml(MENU_SUBTITLE));
+        new Handler().postDelayed(new Runnable() {
+            public void run() {
+                try {
+                    subTitle.setText(Html.fromHtml(MENU_SUBTITLE + "<br><small>" + Diag() + "</small>"));
+                } catch (Throwable ignored) {
+                }
+            }
+        }, 3000);
         subTitle.setTextColor(TEXT_MUTED);
 
         //Soft breathing effect of the OPEN zc19
