@@ -75,10 +75,8 @@ void JNICALL MenuInitServer(JNIEnv *, jobject) {
 }
 
 jstring JNICALL MenuDiag(JNIEnv *env, jobject) {
-    bool il2cpp = findLibraryInMaps("libil2cpp.so");
-    bool unity = findLibraryInMaps("libunity.so");
     char buffer[256];
-    snprintf(buffer, sizeof(buffer), "il2cpp:%d unity:%d sock:%d", il2cpp ? 1 : 0, unity ? 1 : 0, client.connected ? 1 : 0);
+    snprintf(buffer, sizeof(buffer), "sock:%d", client.connected ? 1 : 0);
     return env->NewStringUTF(buffer);
 }
 

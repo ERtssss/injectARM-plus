@@ -3,6 +3,7 @@
 #include "../Dobby/dobby.h"
 #include "../Log.h"
 #include "../SDK/Unity/Il2Cpp.h"
+#include "../Utils/FbLog.h"
 
 #include <atomic>
 #include <cmath>
@@ -422,6 +423,7 @@ void resolveFunctions() {
     addrBanned = resolveGame("ObjectsHolderScript", "Banned", 1);
     addrSkin = resolveGame("SkinDescObj", "get_hasItem", 0);
 
+    FBLOG("resolve addrs ps=%p pu=%p wu=%p move=%p", addrPlayerStart, addrPlayerUpdate, addrWeaponUpdate, addrCCMove);
     gFunctionsResolved.store(true);
 }
 
@@ -462,21 +464,27 @@ void requestHooks(uint64_t hooks) {
 }
 
 void *gameHookThread(void *) {
+    FBLOG("gameHookThread start");
     sleep(5);
     Il2CppAttach();
+    FBLOG("Il2CppAttach done");
     gIl2CppReady.store(true);
     for (int attempt = 0; attempt < 300; ++attempt) {
         if (!Il2CppIsAssembliesLoaded()) {
+            if (attempt % 10 == 0) FBLOG("assemblies not ready %d", attempt);
             sleep(1);
             continue;
         }
+        FBLOG("assemblies ready %d", attempt);
         resolveFunctions();
         tryInstallHooks();
         if (gFunctionsResolved.load()) {
+            FBLOG("functions resolved");
             return nullptr;
         }
         sleep(1);
     }
+    FBLOG("gameHookThread gave up");
     return nullptr;
 }
 

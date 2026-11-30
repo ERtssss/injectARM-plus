@@ -18,6 +18,7 @@
 #include "hidden_api.h"
 #include "Server/Server.h"
 #include "Hook/GameFeatureHook.h"
+#include "Utils/FbLog.h"
 
 struct {
     JavaVM *vm;
@@ -90,16 +91,21 @@ void hideXposed(JNIEnv *env, jclass clazz) {
 
 void init(JNIEnv *env, jobject clazz, jint api_level, jstring package_name) {
     ALOGD("NativeCore init.");
+    FBLOG("BoxCore.init api=%d", api_level);
     VMEnv.api_level = api_level;
     const char *c_package_name = package_name != nullptr
                                  ? env->GetStringUTFChars(package_name, JNI_FALSE)
                                  : nullptr;
     if (c_package_name != nullptr) {
+        FBLOG("BoxCore.init pkg=%s", c_package_name);
         injectarmplus::setTargetPackage(c_package_name);
+    } else {
+        FBLOG("BoxCore.init pkg=null");
     }
     JavaVM *vm = nullptr;
     env->GetJavaVM(&vm);
     if (c_package_name != nullptr && injectarmplus::isTargetPackage(c_package_name)) {
+        FBLOG("BoxCore.init target matched, install hooks");
         injectarmplus::installGameHooks(vm);
     }
     if (package_name != nullptr) {
@@ -116,6 +122,7 @@ void init(JNIEnv *env, jobject clazz, jint api_level, jstring package_name) {
 
     JniHook::InitJniHook(env, api_level);
     injectarmplus::startServer();
+    FBLOG("BoxCore.init startServer called");
 }
 
 void addIORule(JNIEnv *env, jclass clazz, jstring target_path,
@@ -180,6 +187,14 @@ bool isFeatureEnabled(JNIEnv *, jclass, jint feature) {
     return injectarmplus::isFeatureEnabled(feature);
 }
 
+jstring getLogs(JNIEnv *env, jclass) {
+    std::string logs = fblog::dump();
+    if (logs.empty()) {
+        logs = "(no logs)";
+    }
+    return env->NewStringUTF(logs.c_str());
+}
+
 static JNINativeMethod gMethods[] = {
         {"disableHiddenApi", "()Z",                               (void *) disableHiddenApi},
         {"disableResourceLoading", "()Z",                         (void *) disableResourceLoading},
@@ -189,6 +204,7 @@ static JNINativeMethod gMethods[] = {
         {"init",       "(ILjava/lang/String;)V",                  (void *) init},
         {"setDeviceSpoof", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (void *) setDeviceSpoof},
         {"isFeatureEnabled", "(I)Z",                              (void *) isFeatureEnabled},
+        {"getLogs",    "()Ljava/lang/String;",                    (void *) getLogs},
 };
 
 int registerNativeMethods(JNIEnv *env, const char *className,

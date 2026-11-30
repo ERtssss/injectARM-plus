@@ -40,6 +40,8 @@ public class NativeCore {
 
     public static native boolean isFeatureEnabled(int feature);
 
+    public static native String getLogs();
+
     public static native void setDeviceSpoof(
             String manufacturer,
             String brand,

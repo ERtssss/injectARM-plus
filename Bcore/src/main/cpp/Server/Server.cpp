@@ -8,6 +8,7 @@
 #include "Hook/GameFeatureHook.h"
 #include "Log.h"
 #include "Sources/Socket/Socket.h"
+#include "Utils/FbLog.h"
 
 namespace {
 
@@ -29,10 +30,22 @@ void applyRequest(const Request &request) {
 }
 
 void *serverThread(void *) {
-    if (!gServer.Create() || !gServer.Bind() || !gServer.Listen()) {
+    if (!gServer.Create()) {
+        FBLOG("server create failed");
         gStarted.store(false);
         return nullptr;
     }
+    if (!gServer.Bind()) {
+        FBLOG("server bind failed");
+        gStarted.store(false);
+        return nullptr;
+    }
+    if (!gServer.Listen()) {
+        FBLOG("server listen failed");
+        gStarted.store(false);
+        return nullptr;
+    }
+    FBLOG("server listening");
 
     while (true) {
         if (!gServer.Accept()) {
@@ -43,6 +56,7 @@ void *serverThread(void *) {
         Request request{};
         size_t length = gServer.receive(&request, sizeof(request));
         if (length == sizeof(request) && isTargetRequest(request)) {
+            FBLOG("server req mode=%d feat=%d val=%d b=%d", request.Mode, request.value, request.intValue, request.boolean ? 1 : 0);
             applyRequest(request);
             Response response{true};
             gServer.send(&response, sizeof(response));
@@ -52,6 +66,7 @@ void *serverThread(void *) {
                 break;
             }
         } else {
+            FBLOG("server bad req len=%zu", length);
             Response response{false};
             gServer.send(&response, sizeof(response));
             gServer.CloseClient();
@@ -77,6 +92,7 @@ void setTargetPackage(const char *packageName) {
 
 void startServer() {
     if (!gCurrentPackageTarget.load()) {
+        FBLOG("startServer skipped: not target");
         return;
     }
     bool expected = false;
@@ -86,7 +102,10 @@ void startServer() {
     pthread_t thread;
     if (pthread_create(&thread, nullptr, serverThread, nullptr) != 0) {
         gStarted.store(false);
+        FBLOG("server thread create failed");
         ALOGD("injectarmplus server start failed");
+    } else {
+        FBLOG("server thread started");
     }
 }
 

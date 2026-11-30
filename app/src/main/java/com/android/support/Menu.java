@@ -164,6 +164,14 @@ public class Menu {
         InitServer();
     }
 
+    public String getLogsSafe() {
+        try {
+            return top.niunaijun.blackbox.core.NativeCore.getLogs();
+        } catch (Throwable t) {
+            return "log err:" + t;
+        }
+    }
+
     //Here we write the code for our Menu
     // Reference: https://www.androidhive.info/2016/11/android-floating-widget-like-facebook-chat-head/
     public Menu(Context zc01) {
@@ -394,14 +402,16 @@ public class Menu {
         zc61.setText(MENU_TITLE);
         zc61.setTextColor(Color.WHITE);
         subTitle.setText(Html.fromHtml(MENU_SUBTITLE));
-        new Handler().postDelayed(new Runnable() {
+        final Handler diagHandler = new Handler();
+        diagHandler.postDelayed(new Runnable() {
             public void run() {
                 try {
                     subTitle.setText(Html.fromHtml(MENU_SUBTITLE + "<br><small>" + Diag() + "</small>"));
                 } catch (Throwable ignored) {
                 }
+                diagHandler.postDelayed(this, 2000);
             }
-        }, 3000);
+        }, 2000);
         subTitle.setTextColor(TEXT_MUTED);
 
         //Soft breathing effect of the OPEN zc19
@@ -429,6 +439,7 @@ public class Menu {
                         mods.setOrientation(LinearLayout.VERTICAL);
                         Category(mods, CodeGuard.y(new int[]{0x0033,0x0041,0x0056,0x0045,0x0000,0x0050,0x0052,0x0045,0x0046,0x0045,0x0052,0x0045,0x004e,0x0043,0x0045,0x0053,0x0000,0x0057,0x0041,0x0053,0x0000,0x0042,0x0045,0x0045,0x004e,0x0000,0x0045,0x004e,0x0041,0x0042,0x004c,0x0045,0x0044,0x000e,0x0000,0x0037,0x0041,0x0049,0x0054,0x0049,0x004e,0x0047,0x0000,0x0046,0x004f,0x0052,0x0000,0x0047,0x0041,0x004d,0x0045,0x0000,0x004c,0x0049,0x0042,0x0000,0x0054,0x004f,0x0000,0x0042,0x0045,0x0000,0x004c,0x004f,0x0041,0x0044,0x0045,0x0044,0x000e,0x000e,0x000e,0x000a,0x000a,0x0026,0x004f,0x0052,0x0043,0x0045,0x0000,0x004c,0x004f,0x0041,0x0044,0x0000,0x004d,0x0045,0x004e,0x0055,0x0000,0x004d,0x0041,0x0059,0x0000,0x004e,0x004f,0x0054,0x0000,0x0041,0x0050,0x0050,0x004c,0x0059,0x0000,0x004d,0x004f,0x0044,0x0053,0x0000,0x0049,0x004e,0x0053,0x0054,0x0041,0x004e,0x0054,0x004c,0x0059,0x000e,0x0000,0x0039,0x004f,0x0055,0x0000,0x0057,0x004f,0x0055,0x004c,0x0044,0x0000,0x004e,0x0045,0x0045,0x0044,0x0000,0x0054,0x004f,0x0000,0x0052,0x0045,0x0041,0x0043,0x0054,0x0049,0x0056,0x0041,0x0054,0x0045,0x0000,0x0054,0x0048,0x0045,0x004d,0x0000,0x0041,0x0047,0x0041,0x0049,0x004e}));
                         Button(mods, -100, CodeGuard.y(new int[]{0x0026,0x004f,0x0052,0x0043,0x0045,0x0000,0x004c,0x004f,0x0041,0x0044,0x0000,0x004d,0x0045,0x004e,0x0055}));
+                        Button(mods, -200, "Logs");
                         showFeatureView(mods);
                         viewLoaded = true;
                     }
@@ -946,6 +957,9 @@ public class Menu {
                     case -100:
                         stopChecking = true;
                         break;
+                    case -200:
+                        showLogsDialog();
+                        return;
                 }
                 Preferences.changeFeatureInt(zc03, zc02, 0);
             }
@@ -1614,6 +1628,39 @@ editText.setFocusable(false);
         tint.setColor((zc76 & 0x00FFFFFF) | 0x40000000); //soft tint of the zc38 zc76
         GradientDrawable card = rounded(ROW_BG, 12, ROW_BORDER, 1);
         return new LayerDrawable(new Drawable[]{tint, card});
+    }
+
+    private void showLogsDialog() {
+        CodeGuard.q9();
+        CodeGuard.touch();
+        try {
+            String logs = getLogsSafe();
+            TextView tv = new TextView(getContext);
+            tv.setText(logs);
+            tv.setTextColor(TEXT_COLOR_2);
+            tv.setTextSize(11f);
+            tv.setPadding(dp(12), dp(12), dp(12), dp(12));
+            tv.setTypeface(Typeface.MONOSPACE);
+            android.widget.ScrollView sv = new android.widget.ScrollView(getContext);
+            sv.addView(tv);
+            AlertDialog dialog = new AlertDialog.Builder(getContext)
+                    .setTitle("Logs")
+                    .setView(sv)
+                    .setPositiveButton("Refresh", null)
+                    .setNegativeButton("Close", null)
+                    .create();
+            dialog.getWindow().setType(Build.VERSION.SDK_INT >= 26 ? 2038 : 2002);
+            dialog.show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        tv.setText(getLogsSafe());
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     private void buildCategoryViews() {
