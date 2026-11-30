@@ -43,11 +43,14 @@ public class Launcher extends Service {
     }
 
     private void Thread() {
-
+        if (menu != null) {
+            menu.connectServer();
+        }
     }
 
-    //Destroy our View
+    @Override
     public void onDestroy() {
+        super.onDestroy();
     }
 
     //Same as above so it wont crash in the background and therefore use alot of Battery life

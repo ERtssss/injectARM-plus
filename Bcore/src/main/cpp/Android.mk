@@ -42,20 +42,11 @@ Utils/HexDump.cpp \
 Utils/AntiDetection.cpp \
 Hook/VMClassLoaderHook.cpp \
 Hook/UnixFileSystemHook.cpp \
-    Hook/BinderHook.cpp \
-    Hook/BaseHook.cpp \
-    JniHook/JniHook.cpp \
-    ImGui/ImGuiOverlay.cpp \
-    ImGui/src/backends/imgui_impl_android.cpp \
-    ImGui/src/backends/imgui_impl_opengl3.cpp \
-    ImGui/src/imgui.cpp \
-    ImGui/src/imgui_draw.cpp \
-    ImGui/src/imgui_tables.cpp \
-    ImGui/src/imgui_widgets.cpp
+Hook/BinderHook.cpp \
+Hook/BaseHook.cpp \
+JniHook/JniHook.cpp
 
 LOCAL_C_INCLUDES += $(LOCAL_PATH)
-LOCAL_C_INCLUDES += $(LOCAL_PATH)/ImGui/include
-LOCAL_C_INCLUDES += $(LOCAL_PATH)/ImGui/include/backends
 LOCAL_CFLAGS += -Wno-error=format-security -fvisibility=hidden -ffunction-sections -fdata-sections -w -std=c++17
 LOCAL_CPPFLAGS += -Wno-error=format-security -fvisibility=hidden -ffunction-sections -fdata-sections -w -Werror -fms-extensions
 LOCAL_LDFLAGS += -Wl,--gc-sections,--strip-all,-z,max-page-size=16384
@@ -63,5 +54,5 @@ LOCAL_ARM_MODE := arm
 
 LOCAL_CPP_FEATURES := exceptions
 LOCAL_STATIC_LIBRARIES := libdobby xdl
-LOCAL_LDLIBS := -llog -landroid -lz -lEGL -lGLESv3
+LOCAL_LDLIBS := -llog -landroid -lz
 include $(BUILD_SHARED_LIBRARY)

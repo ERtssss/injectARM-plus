@@ -151,8 +151,12 @@ class AppsFragment : Fragment() {
 
             mAdapter.setItemClickListener { _, data, _ ->
                 try {
-                    showLoading()
-                    viewModel.launchApk(data.packageName, userID)
+                    if (data.packageName == ModMenuLauncher.TARGET_PACKAGE) {
+                        ModMenuLauncher.launch(requireContext(), data.packageName, userID)
+                    } else {
+                        showLoading()
+                        viewModel.launchApk(data.packageName, userID)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error launching app: ${e.message}")
                     hideLoading()

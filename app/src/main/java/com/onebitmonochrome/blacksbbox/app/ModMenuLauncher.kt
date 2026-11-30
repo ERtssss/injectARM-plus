@@ -23,11 +23,11 @@ object ModMenuLauncher {
                     return
                 }
             }
+            Main.Start(context)
             if (!core.launchApk(packageName, userId)) {
                 Toast.makeText(context, "Launch failed: $packageName", Toast.LENGTH_LONG).show()
                 return
             }
-            Main.Start(context)
         } catch (e: Exception) {
             Toast.makeText(context, "Inject failed: ${e.message}", Toast.LENGTH_LONG).show()
         }

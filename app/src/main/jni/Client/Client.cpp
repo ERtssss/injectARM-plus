@@ -30,7 +30,7 @@ bool Send(int mode, int value, bool boolean) {
 }
 
 int startClient() {
-    for (int attempt = 0; attempt < 20; attempt++) {
+    for (int attempt = 0; attempt < 100; attempt++) {
         client = InjectClientSocket();
         if (client.Create() && client.Connect() && Send(InitMode, 0, false)) {
             return 0;
@@ -81,7 +81,7 @@ void Changes(JNIEnv *env, jclass, jobject, jint featNum, jstring featName, jint 
     if (featName != nullptr) {
         env->ReleaseStringUTFChars(featName, name);
     }
-    Send(featNum, value, boolean == JNI_TRUE);
+    Send(HackMode, featNum, boolean == JNI_TRUE);
 }
 
 int RegisterMenu(JNIEnv *env) {

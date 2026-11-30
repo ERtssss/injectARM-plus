@@ -106,10 +106,11 @@ public class Menu {
     ImageView startimage;
     FrameLayout rootFrame;
     ScrollView scrollView;
-    boolean stopChecking, overlayRequired;
+    boolean stopChecking, overlayRequired, connecting;
     Context getContext;
     public TextView subTitle;
     public boolean isLibSetup = false;
+    private final Handler handler = new Handler();
 
 
     //initialize methods from the native library
@@ -323,28 +324,38 @@ public class Menu {
 
     public void ShowMenu() {
         rootFrame.addView(mRootContainer);
+        connectServer();
+    }
 
-        final Handler handler = new Handler();
-        handler.postDelayed(new Runnable() {
-            boolean viewLoaded = false;
+    public void connectServer() {
+        if (isLibSetup || connecting) {
+            return;
+        }
+        connecting = true;
+        mods.removeAllViews();
+        Category(mods, "Connecting to injectARM+...");
 
+        new Thread(new Runnable() {
             @Override
             public void run() {
-                //If the save preferences is enabled, it will check if game lib is loaded before starting menu
-                //Comment the if-else code out except startService if you want to run the app and test preferences
-                if (Preferences.loadPref && !stopChecking) {
-                    if (!viewLoaded) {
-                        Category(mods, "Save preferences was been enabled. Waiting for game lib to be loaded...\n\nForce load menu may not apply mods instantly. You would need to reactivate them again");
-                        Button(mods, -100, "Force load menu");
-                        viewLoaded = true;
+                InitServer();
+                final boolean connected = IsConnected();
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        connecting = false;
+                        mods.removeAllViews();
+                        if (connected) {
+                            isLibSetup = true;
+                            featureList(GetFeatureList(), mods);
+                        } else {
+                            Category(mods, "Not connected. Launch the game from this menu.");
+                            InjectBtn(mods);
+                        }
                     }
-                    handler.postDelayed(this, 600);
-                } else {
-                    mods.removeAllViews();
-                    InjectBtn(mods);
-                }
+                });
             }
-        }, 500);
+        }).start();
     }
 
     @SuppressLint("WrongConstant")
@@ -1041,18 +1052,10 @@ private void InjectBtn(LinearLayout l) {
     button.setText(Html.fromHtml("<b>Start</b>"));
     button.setBackgroundColor(BTN_COLOR);
 
-    isLibSetup = false;
     button.setOnClickListener(new View.OnClickListener() {
         @Override
         public void onClick(View view) {
-            if (!isLibSetup) {
-                InitServer();
-                if(IsConnected()){
-                    isLibSetup = true;
-                    mods.removeAllViews();
-                    featureList(GetFeatureList(), mods);
-                }
-            }
+            connectServer();
         }
     });
 
