@@ -321,49 +321,49 @@ void tryInstallHooks() {
     }
 
 #if defined(__aarch64__)
-    if ((wanted & kHookPlayerStart) && hookAt(0x186A590, reinterpret_cast<void *>(PlayerStart), reinterpret_cast<void **>(&oldPlayerStart))) {
+    if ((wanted & kHookPlayerStart) && hookAt(0x186A590, reinterpret_cast<void *>(playerStart), reinterpret_cast<void **>(&oldPlayerStart))) {
         installed |= kHookPlayerStart;
     }
-    if ((wanted & kHookPlayerUpdate) && hookAt(0x187E32C, reinterpret_cast<void *>(PlayerUpdate), reinterpret_cast<void **>(&oldPlayerUpdate))) {
+    if ((wanted & kHookPlayerUpdate) && hookAt(0x187E32C, reinterpret_cast<void *>(playerUpdate), reinterpret_cast<void **>(&oldPlayerUpdate))) {
         installed |= kHookPlayerUpdate;
     }
-    if ((wanted & kHookLocalUpdate) && hookAt(0x18741DC, reinterpret_cast<void *>(LocalUpdate), reinterpret_cast<void **>(&oldLocalUpdate))) {
+    if ((wanted & kHookLocalUpdate) && hookAt(0x18741DC, reinterpret_cast<void *>(localUpdate), reinterpret_cast<void **>(&oldLocalUpdate))) {
         installed |= kHookLocalUpdate;
     }
-    if ((wanted & kHookWeaponUpdate) && hookAt(0x18D7854, reinterpret_cast<void *>(WeaponUpdate), reinterpret_cast<void **>(&oldWeaponUpdate))) {
+    if ((wanted & kHookWeaponUpdate) && hookAt(0x18D7854, reinterpret_cast<void *>(weaponUpdate), reinterpret_cast<void **>(&oldWeaponUpdate))) {
         installed |= kHookWeaponUpdate;
     }
-    if ((wanted & kHookPlayerLate) && hookAt(0x187FC48, reinterpret_cast<void *>(PlayerLateUpdate), reinterpret_cast<void **>(&oldPlayerLateUpdate))) {
+    if ((wanted & kHookPlayerLate) && hookAt(0x187FC48, reinterpret_cast<void *>(playerLateUpdate), reinterpret_cast<void **>(&oldPlayerLateUpdate))) {
         installed |= kHookPlayerLate;
     }
-    if ((wanted & kHookEnemyLate) && hookAt(0x1820940, reinterpret_cast<void *>(EnemyLateUpdate), reinterpret_cast<void **>(&oldEnemyLateUpdate))) {
+    if ((wanted & kHookEnemyLate) && hookAt(0x1820940, reinterpret_cast<void *>(enemyLateUpdate), reinterpret_cast<void **>(&oldEnemyLateUpdate))) {
         installed |= kHookEnemyLate;
     }
-    if ((wanted & kHookBot) && hookAt(0x1898A6C, reinterpret_cast<void *>(BotUpdate), reinterpret_cast<void **>(&oldBotUpdate))) {
+    if ((wanted & kHookBot) && hookAt(0x1898A6C, reinterpret_cast<void *>(botUpdate), reinterpret_cast<void **>(&oldBotUpdate))) {
         installed |= kHookBot;
     }
-    if ((wanted & kHookFire) && hookAt(0x2F27FA4, reinterpret_cast<void *>(FireOnPostRender), reinterpret_cast<void **>(&oldFireOnPostRender))) {
+    if ((wanted & kHookFire) && hookAt(0x2F27FA4, reinterpret_cast<void *>(fireOnPostRender), reinterpret_cast<void **>(&oldFireOnPostRender))) {
         installed |= kHookFire;
     }
-    if ((wanted & kHookMove) && hookAt(0x2F9F43C, reinterpret_cast<void *>(CCMove), reinterpret_cast<void **>(&oldCCMove))) {
+    if ((wanted & kHookMove) && hookAt(0x2F9F43C, reinterpret_cast<void *>(ccMove), reinterpret_cast<void **>(&oldCCMove))) {
         installed |= kHookMove;
     }
-    if ((wanted & kHookGrounded) && hookAt(0x2F9F574, reinterpret_cast<void *>(CCGrounded), reinterpret_cast<void **>(&oldCCGrounded))) {
+    if ((wanted & kHookGrounded) && hookAt(0x2F9F574, reinterpret_cast<void *>(ccGrounded), reinterpret_cast<void **>(&oldCCGrounded))) {
         installed |= kHookGrounded;
     }
-    if ((wanted & kHookDamage) && hookAt(0x187A4EC, reinterpret_cast<void *>(ApplyDamage), reinterpret_cast<void **>(&oldApplyDamage))) {
+    if ((wanted & kHookDamage) && hookAt(0x187A4EC, reinterpret_cast<void *>(applyDamage), reinterpret_cast<void **>(&oldApplyDamage))) {
         installed |= kHookDamage;
     }
-    if ((wanted & kHookDie) && hookAt(0x188B3B4, reinterpret_cast<void *>(Die), reinterpret_cast<void **>(&oldDie))) {
+    if ((wanted & kHookDie) && hookAt(0x188B3B4, reinterpret_cast<void *>(die), reinterpret_cast<void **>(&oldDie))) {
         installed |= kHookDie;
     }
-    if ((wanted & kHookSpeed) && hookAt(0x1868304, reinterpret_cast<void *>(GetNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed))) {
+    if ((wanted & kHookSpeed) && hookAt(0x1868304, reinterpret_cast<void *>(getNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed))) {
         installed |= kHookSpeed;
     }
-    if ((wanted & kHookDamageMul) && hookAt(0x187390C, reinterpret_cast<void *>(GetDamageMul), reinterpret_cast<void **>(&oldGetDamageMul))) {
+    if ((wanted & kHookDamageMul) && hookAt(0x187390C, reinterpret_cast<void *>(getDamageMul), reinterpret_cast<void **>(&oldGetDamageMul))) {
         installed |= kHookDamageMul;
     }
-    if ((wanted & kHookName) && hookAt(0x1868F80, reinterpret_cast<void *>(GetPlayerName), reinterpret_cast<void **>(&oldGetPlayerName))) {
+    if ((wanted & kHookName) && hookAt(0x1868F80, reinterpret_cast<void *>(getPlayerName), reinterpret_cast<void **>(&oldGetPlayerName))) {
         installed |= kHookName;
     }
     if (wanted & kHookAntiCheat) {
