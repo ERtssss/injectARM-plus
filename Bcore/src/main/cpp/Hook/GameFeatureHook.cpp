@@ -328,10 +328,17 @@ HookSpec gHookSpecs[] = {
 };
 
 void *resolveGame(const char *clazz, const char *name, int args) {
-    return Il2CppGetMethodOffset(kGameImage, "", clazz, name, args);
+    if (clazz == nullptr || name == nullptr) {
+        return nullptr;
+    }
+    void *address = Il2CppGetMethodOffset(kGameImage, "", clazz, name, args);
+    return address;
 }
 
 void *resolveCore(const char *clazz, const char *name, int args) {
+    if (clazz == nullptr || name == nullptr) {
+        return nullptr;
+    }
     void *address = Il2CppGetMethodOffset(kCoreImage, "UnityEngine", clazz, name, args);
     if (address == nullptr) {
         address = Il2CppGetMethodOffset(kLegacyCoreImage, "UnityEngine", clazz, name, args);
@@ -340,6 +347,9 @@ void *resolveCore(const char *clazz, const char *name, int args) {
 }
 
 void *resolvePhysics(const char *clazz, const char *name, int args) {
+    if (clazz == nullptr || name == nullptr) {
+        return nullptr;
+    }
     void *address = Il2CppGetMethodOffset(kPhysicsImage, "UnityEngine", clazz, name, args);
     if (address == nullptr) {
         address = resolveCore(clazz, name, args);
@@ -348,6 +358,9 @@ void *resolvePhysics(const char *clazz, const char *name, int args) {
 }
 
 void *resolveAc(const char *clazz, const char *name, int args) {
+    if (clazz == nullptr || name == nullptr) {
+        return nullptr;
+    }
     return Il2CppGetMethodOffset(kGameImage, kAcNamespace, clazz, name, args);
 }
 
@@ -449,6 +462,7 @@ void requestHooks(uint64_t hooks) {
 }
 
 void *gameHookThread(void *) {
+    sleep(5);
     Il2CppAttach();
     gIl2CppReady.store(true);
     for (int attempt = 0; attempt < 300; ++attempt) {
@@ -461,6 +475,7 @@ void *gameHookThread(void *) {
         if (gFunctionsResolved.load()) {
             return nullptr;
         }
+        sleep(1);
     }
     return nullptr;
 }

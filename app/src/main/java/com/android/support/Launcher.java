@@ -32,7 +32,7 @@ public class Launcher extends Service {
         ModAutoUpdater.start(this);
         menu = new Menu(this);
         menu.SetWindowManagerWindowService();
-        handler.postDelayed(startMenu, 10000);
+        handler.postDelayed(startMenu, 5000);
         handler.post(tick);
     }
 

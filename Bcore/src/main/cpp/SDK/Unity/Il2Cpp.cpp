@@ -99,15 +99,22 @@ void *Il2CppGetImageByName(const char *image) {
         il2cpp_class_from_name == nullptr) {
         return 0;
     }
-    size_t size;
-    void **assemblies = il2cpp_domain_get_assemblies(il2cpp_domain_get(), &size);
-    if (assemblies == nullptr) {
+    void *domain = il2cpp_domain_get();
+    if (domain == nullptr) {
+        return 0;
+    }
+    size_t size = 0;
+    void **assemblies = il2cpp_domain_get_assemblies(domain, &size);
+    if (assemblies == nullptr || size == 0) {
         return 0;
     }
     for (size_t i = 0; i < size; ++i) {
         void *img = (void *)il2cpp_assembly_get_image(assemblies[i]);
+        if (img == nullptr) {
+            continue;
+        }
         const char *img_name = il2cpp_image_get_name(img);
-        if (strcmp(img_name, image) == 0) {
+        if (img_name != nullptr && strcmp(img_name, image) == 0) {
             return img;
         }
     }
@@ -343,5 +350,15 @@ void Il2CppAttach(const char *name) {
     il2cpp_class_get_methods = (void *(*)(void *, void **))xdl_sym(handle, "il2cpp_class_get_methods", 0);
     il2cpp_method_get_name = (const char *(*)(void *))xdl_sym(handle, "il2cpp_method_get_name", 0);
     il2cpp_object_new = (void *(*)(void *))xdl_sym(handle, "il2cpp_object_new", 0);
+    while (il2cpp_domain_get != nullptr && il2cpp_domain_get_assemblies != nullptr &&
+           il2cpp_assembly_get_image != nullptr && il2cpp_image_get_name != nullptr) {
+        size_t size = 0;
+        void *domain = il2cpp_domain_get();
+        void **assemblies = domain != nullptr ? il2cpp_domain_get_assemblies(domain, &size) : nullptr;
+        if (assemblies != nullptr && size > 0) {
+            break;
+        }
+        sleep(1);
+    }
     xdl_close(handle);
 }
