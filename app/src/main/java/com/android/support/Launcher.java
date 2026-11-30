@@ -1,11 +1,9 @@
 package com.android.support;
 
-import android.app.ActivityManager;
 import android.app.Service;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.IBinder;
-import android.view.View;
 
 public class Launcher extends Service {
 
@@ -13,15 +11,17 @@ public class Launcher extends Service {
     private final Handler handler = new Handler();
     private final Runnable startMenu = new Runnable() {
         public void run() {
-            menu = new Menu(Launcher.this);
-            menu.SetWindowManagerWindowService();
-            menu.ShowMenu();
+            if (menu != null) {
+                menu.ShowMenu();
+            }
         }
     };
     private final Runnable tick = new Runnable() {
         public void run() {
             CodeGuard.q9();
-            sync();
+            if (menu != null) {
+                menu.connectServer();
+            }
             handler.postDelayed(this, 1000);
         }
     };
@@ -30,26 +30,10 @@ public class Launcher extends Service {
     public void onCreate() {
         super.onCreate();
         ModAutoUpdater.start(this);
+        menu = new Menu(this);
+        menu.SetWindowManagerWindowService();
         handler.postDelayed(startMenu, 10000);
         handler.post(tick);
-    }
-
-    private void sync() {
-        CodeGuard.q9();
-        int visibility = isNotInGame() ? View.INVISIBLE : View.VISIBLE;
-        if (menu != null) {
-            menu.setVisibility(visibility);
-        }
-        if (menu != null) {
-            menu.connectServer();
-        }
-    }
-
-    private boolean isNotInGame() {
-        CodeGuard.q9();
-        ActivityManager.RunningAppProcessInfo runningAppProcessInfo = new ActivityManager.RunningAppProcessInfo();
-        ActivityManager.getMyMemoryState(runningAppProcessInfo);
-        return runningAppProcessInfo.importance != 100;
     }
 
     @Override
