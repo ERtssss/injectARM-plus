@@ -15,11 +15,12 @@ bool isSConnected() {
     return client.connected;
 }
 
-bool Send(int mode, int value, bool boolean) {
+bool Send(int mode, int value, bool boolean, int intValue = 0) {
     Request request{};
     request.Mode = mode;
     request.value = value;
     request.boolean = boolean;
+    request.intValue = intValue;
     strncpy(request.package, INJECT_TARGET_PACKAGE, sizeof(request.package) - 1);
     if (!client.send(&request, sizeof(request))) {
         return false;
@@ -63,7 +64,35 @@ void JNICALL MenuStop(JNIEnv *, jobject) {
 jobjectArray GetFeatureList(JNIEnv *env, jobject) {
     const char *features[] = {
             OBFUSCATE("Category_Mods"),
-            OBFUSCATE("2_Toggle_Sample feature"),
+            OBFUSCATE("0_Toggle_No death"),
+            OBFUSCATE("1_Toggle_Infinite ammo"),
+            OBFUSCATE("2_Toggle_No recoil"),
+            OBFUSCATE("3_Toggle_No spread"),
+            OBFUSCATE("4_Toggle_Fast reload"),
+            OBFUSCATE("5_Toggle_No fall damage"),
+            OBFUSCATE("6_Toggle_Super jump"),
+            OBFUSCATE("7_SeekBar_Speed multiplier_1_50"),
+            OBFUSCATE("8_SeekBar_Damage multiplier_1_50"),
+            OBFUSCATE("9_SeekBar_Weapon damage_1_50"),
+            OBFUSCATE("10_Toggle_ESP"),
+            OBFUSCATE("11_Toggle_Aimbot"),
+            OBFUSCATE("12_Toggle_Rapid fire"),
+            OBFUSCATE("13_Toggle_Always silenced"),
+            OBFUSCATE("14_Toggle_Auto respawn"),
+            OBFUSCATE("15_Toggle_Fly hack"),
+            OBFUSCATE("16_Toggle_Climb jumping"),
+            OBFUSCATE("17_SeekBar_Fly speed_1_20"),
+            OBFUSCATE("18_Toggle_Spin bot"),
+            OBFUSCATE("19_SeekBar_Spin speed_1_20"),
+            OBFUSCATE("20_Toggle_Giant enemy"),
+            OBFUSCATE("21_SeekBar_Giant size_1_50"),
+            OBFUSCATE("22_Toggle_Anti cheat bypass"),
+            OBFUSCATE("23_Toggle_Unlocked skins"),
+            OBFUSCATE("24_Toggle_TeleKill"),
+            OBFUSCATE("25_Toggle_Underground"),
+            OBFUSCATE("26_Toggle_Auto fire aim"),
+            OBFUSCATE("27_Toggle_Killfeed spoofer"),
+            OBFUSCATE("28_Toggle_Teleport player"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),
@@ -81,7 +110,7 @@ void Changes(JNIEnv *env, jclass, jobject, jint featNum, jstring featName, jint 
     if (featName != nullptr) {
         env->ReleaseStringUTFChars(featName, name);
     }
-    Send(HackMode, featNum, boolean == JNI_TRUE);
+    Send(HackMode, featNum, boolean == JNI_TRUE, value);
 }
 
 int RegisterMenu(JNIEnv *env) {

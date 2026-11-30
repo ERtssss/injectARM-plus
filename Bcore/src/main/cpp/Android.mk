@@ -32,6 +32,7 @@ LOCAL_MODULE := blackbox
 LOCAL_SRC_FILES := BoxCore.cpp \
 Server/Server.cpp \
 Server/Sources/Socket/Socket.cpp \
+Hook/GameFeatureHook.cpp \
 hidden_api.cpp \
 IO.cpp \
 Utils/elf_util.cpp \

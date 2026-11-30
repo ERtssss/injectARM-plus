@@ -16,6 +16,7 @@ struct Request {
     int Mode;
     int value;
     bool boolean;
+    int intValue;
     char package[INJECT_PACKAGE_MAX];
 };
 

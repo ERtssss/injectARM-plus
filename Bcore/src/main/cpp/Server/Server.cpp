@@ -5,13 +5,13 @@
 #include <pthread.h>
 #include <unistd.h>
 
+#include "Hook/GameFeatureHook.h"
 #include "Log.h"
 #include "Sources/Socket/Socket.h"
 
 namespace {
 
 std::atomic<bool> gStarted(false);
-std::atomic<bool> gFeatureStop(false);
 std::atomic<bool> gCurrentPackageTarget(false);
 InjectServerSocket gServer;
 
@@ -23,8 +23,8 @@ void applyRequest(const Request &request) {
     if (!isTargetRequest(request)) {
         return;
     }
-    if (request.Mode == HackMode && request.value == 2) {
-        gFeatureStop.store(request.boolean);
+    if (request.Mode == HackMode) {
+        injectarmplus::applyFeatureChange(request.value, request.boolean, request.intValue);
     }
 }
 
@@ -94,10 +94,7 @@ bool isFeatureEnabled(int feature) {
     if (!gCurrentPackageTarget.load()) {
         return false;
     }
-    if (feature == 2) {
-        return gFeatureStop.load();
-    }
-    return false;
+    return injectarmplus::getFeatureBool(feature);
 }
 
 }

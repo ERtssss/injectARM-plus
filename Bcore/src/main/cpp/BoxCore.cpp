@@ -17,6 +17,7 @@
 #include "Utils/VirtualSpoof.h"
 #include "hidden_api.h"
 #include "Server/Server.h"
+#include "Hook/GameFeatureHook.h"
 
 struct {
     JavaVM *vm;
@@ -93,7 +94,14 @@ void init(JNIEnv *env, jobject clazz, jint api_level, jstring package_name) {
     const char *c_package_name = package_name != nullptr
                                  ? env->GetStringUTFChars(package_name, JNI_FALSE)
                                  : nullptr;
-    injectarmplus::setTargetPackage(c_package_name);
+    if (c_package_name != nullptr) {
+        injectarmplus::setTargetPackage(c_package_name);
+    }
+    JavaVM *vm = nullptr;
+    env->GetJavaVM(&vm);
+    if (c_package_name != nullptr && injectarmplus::isTargetPackage(c_package_name)) {
+        injectarmplus::installGameHooks(vm);
+    }
     if (package_name != nullptr) {
         env->ReleaseStringUTFChars(package_name, c_package_name);
     }
