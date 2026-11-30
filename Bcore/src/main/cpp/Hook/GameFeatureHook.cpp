@@ -416,15 +416,6 @@ void *gameHookThread(void *) {
     return nullptr;
 }
 
-void onImageLoaded(const char *imageName, void *) {
-    if (imageName == nullptr || strstr(imageName, kLibrary) == nullptr) {
-        return;
-    }
-    gBase.store(findLibrary(kLibrary));
-    resolveFunctions();
-    tryInstallHooks();
-}
-
 bool isLocal(void *player) {
     return player != nullptr && isLocalPlayer != nullptr && isLocalPlayer(player);
 }
@@ -1010,7 +1001,6 @@ void installGameHooks(JavaVM *vm) {
     if (gInstallerStarted.exchange(true)) {
         return;
     }
-    dobby_register_image_load_callback(onImageLoaded);
     pthread_t thread;
     if (pthread_create(&thread, nullptr, gameHookThread, nullptr) != 0) {
         ALOGD("game hook thread start failed");
