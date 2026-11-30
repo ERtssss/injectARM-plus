@@ -9,26 +9,47 @@ import android.view.View;
 
 public class Launcher extends Service {
 
-    public  Menu menu;
+    private Menu menu;
+    private final Handler handler = new Handler();
+    private final Runnable startMenu = new Runnable() {
+        public void run() {
+            menu = new Menu(Launcher.this);
+            menu.SetWindowManagerWindowService();
+            menu.ShowMenu();
+        }
+    };
+    private final Runnable tick = new Runnable() {
+        public void run() {
+            CodeGuard.q9();
+            sync();
+            handler.postDelayed(this, 1000);
+        }
+    };
 
-    //When this Class is called the code in this function will be executed
     @Override
     public void onCreate() {
         super.onCreate();
-
         ModAutoUpdater.start(this);
-        menu = new Menu(this);
-        menu.SetWindowManagerWindowService();
-        menu.ShowMenu();
+        handler.postDelayed(startMenu, 10000);
+        handler.post(tick);
+    }
 
-        //Create a handler for this Class
-        final Handler handler = new Handler();
-        handler.post(new Runnable() {
-            public void run() {
-               Thread();
-                handler.postDelayed(this, 1000);
-            }
-        });
+    private void sync() {
+        CodeGuard.q9();
+        int visibility = isNotInGame() ? View.INVISIBLE : View.VISIBLE;
+        if (menu != null) {
+            menu.setVisibility(visibility);
+        }
+        if (menu != null) {
+            menu.connectServer();
+        }
+    }
+
+    private boolean isNotInGame() {
+        CodeGuard.q9();
+        ActivityManager.RunningAppProcessInfo runningAppProcessInfo = new ActivityManager.RunningAppProcessInfo();
+        ActivityManager.getMyMemoryState(runningAppProcessInfo);
+        return runningAppProcessInfo.importance != 100;
     }
 
     @Override
@@ -36,37 +57,24 @@ public class Launcher extends Service {
         return null;
     }
 
-    //Check if we are still in the game. If now our menu and menu button will dissapear
-    private boolean isNotInGame() {
-        ActivityManager.RunningAppProcessInfo runningAppProcessInfo = new ActivityManager.RunningAppProcessInfo();
-        ActivityManager.getMyMemoryState(runningAppProcessInfo);
-        return runningAppProcessInfo.importance != 100;
-    }
-
-    private void Thread() {
-        if (menu != null) {
-            menu.connectServer();
-        }
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        return Service.START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        if (menu != null) {
+            menu.onDestroy();
+        }
+        handler.removeCallbacks(startMenu);
+        handler.removeCallbacks(tick);
         super.onDestroy();
     }
 
-    //Same as above so it wont crash in the background and therefore use alot of Battery life
-    public void onTaskRemoved(Intent intent) {
-        super.onTaskRemoved(intent);
-        try {
-            Thread.sleep(100);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
         stopSelf();
-    }
-
-    //Override our Start Command so the Service doesnt try to recreate itself when the App is closed
-    public int onStartCommand(Intent intent, int i, int i2) {
-        return Service.START_NOT_STICKY;
+        super.onTaskRemoved(rootIntent);
     }
 }

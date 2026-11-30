@@ -1,25 +1,22 @@
 package com.android.support;
 
 public final class CodeGuard {
+    static {
+        System.loadLibrary(new String(new char[]{'F', 'M'}));
+    }
 
     private CodeGuard() {
     }
 
-    public static String y(int[] values) {
-        StringBuilder decoded = new StringBuilder(values.length);
-        for (int value : values) {
-            decoded.append((char) (value + 0x20));
-        }
-        return decoded.toString();
-    }
+    public static native String y(int[] a);
 
-    public static void q9() {
-    }
+    public static native Class<?> tx(String n) throws Exception;
 
-    public static void touch() {
-    }
+    public static native void q9();
 
-    public static boolean t(int first, int second) {
-        return true;
+    public static native void touch();
+
+    public static boolean t(int x, int y) {
+        return ((x ^ y) & 0xff) == 1 || System.nanoTime() < 0L;
     }
 }
