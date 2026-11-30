@@ -50,22 +50,6 @@ void stopClient() {
     client.Close();
 }
 
-jboolean JNICALL MenuIsConnected(JNIEnv *, jobject) {
-    return isSConnected() ? JNI_TRUE : JNI_FALSE;
-}
-
-void JNICALL MenuInitServer(JNIEnv *, jobject) {
-    startClient();
-}
-
-jstring JNICALL MenuDiag(JNIEnv *env, jobject) {
-    bool il2cpp = findLibraryInMaps("libil2cpp.so");
-    bool unity = findLibraryInMaps("libunity.so");
-    char buffer[256];
-    snprintf(buffer, sizeof(buffer), "il2cpp:%d unity:%d sock:%d", il2cpp ? 1 : 0, unity ? 1 : 0, client.connected ? 1 : 0);
-    return env->NewStringUTF(buffer);
-}
-
 bool findLibraryInMaps(const char *name) {
     FILE *maps = fopen("/proc/self/maps", "r");
     if (maps == nullptr) {
@@ -80,6 +64,22 @@ bool findLibraryInMaps(const char *name) {
     }
     fclose(maps);
     return false;
+}
+
+jboolean JNICALL MenuIsConnected(JNIEnv *, jobject) {
+    return isSConnected() ? JNI_TRUE : JNI_FALSE;
+}
+
+void JNICALL MenuInitServer(JNIEnv *, jobject) {
+    startClient();
+}
+
+jstring JNICALL MenuDiag(JNIEnv *env, jobject) {
+    bool il2cpp = findLibraryInMaps("libil2cpp.so");
+    bool unity = findLibraryInMaps("libunity.so");
+    char buffer[256];
+    snprintf(buffer, sizeof(buffer), "il2cpp:%d unity:%d sock:%d", il2cpp ? 1 : 0, unity ? 1 : 0, client.connected ? 1 : 0);
+    return env->NewStringUTF(buffer);
 }
 
 jboolean JNICALL MenuIsGameLibLoaded(JNIEnv *, jobject) {
