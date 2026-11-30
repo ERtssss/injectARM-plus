@@ -15,7 +15,7 @@ bool isSConnected() {
     return client.connected;
 }
 
-bool Send(int mode, int value, bool boolean, int intValue = 0) {
+bool Send(int mode, int value, bool boolean, int intValue) {
     Request request{};
     request.Mode = mode;
     request.value = value;

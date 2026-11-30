@@ -5,7 +5,7 @@
 #include "Socket.h"
 
 bool isSConnected();
-bool Send(int mode, int value, bool boolean);
+bool Send(int mode, int value, bool boolean, int intValue = 0);
 int startClient();
 void stopClient();
 
