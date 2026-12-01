@@ -14,7 +14,7 @@
 static InjectClientSocket client;
 static std::mutex gClientMutex;
 
-bool sendOnce(int mode, int value, bool boolean, int intValue) {
+bool sendOnce(int mode, int value, bool boolean, int intValue = 0) {
     Request request{};
     request.Mode = mode;
     request.value = value;
