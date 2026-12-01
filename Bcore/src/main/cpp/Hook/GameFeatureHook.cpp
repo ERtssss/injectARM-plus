@@ -1205,11 +1205,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureEsp:
             gEsp.store(enabled);
-            if (enabled) requestHooks(kHookFire | kHookPlayerStart);
+            if (enabled) requestHooks(kHookFire);
             break;
         case FeatureAimbot:
             gAimbot.store(enabled);
-            if (enabled) requestHooks(kHookPlayerUpdate | kHookPlayerStart);
+            if (enabled) requestHooks(kHookPlayerUpdate);
             break;
         case FeatureRapidFire:
             gRapidFire.store(enabled);
@@ -1237,14 +1237,14 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureSpinBot:
             gSpinBot.store(enabled);
-            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot | kHookPlayerStart);
+            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot);
             break;
         case FeatureSpinSpeed:
             gSpinSpeed.store(value > 0 ? value / 10.0f : 5.0f);
             break;
         case FeatureGiantEnemy:
             gGiantEnemy.store(enabled);
-            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot | kHookPlayerStart);
+            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot);
             break;
         case FeatureGiantSize:
             gGiantSize.store(value > 0 ? value / 10.0f : 2.0f);
@@ -1259,7 +1259,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureTeleKill:
             gTeleKill.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerStart | kHookWeaponUpdate);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookWeaponUpdate);
             break;
         case FeatureUnderground:
             gUnderground.store(enabled);
@@ -1267,7 +1267,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureAutoFireAim:
             gAutoFireAim.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerStart);
+            if (enabled) requestHooks(kHookLocalUpdate);
             break;
         case FeatureKillfeedSpoofer:
             gKillfeedSpoofer.store(enabled);
@@ -1275,7 +1275,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureTeleportPlayer:
             gTeleportPlayer.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerStart);
+            if (enabled) requestHooks(kHookLocalUpdate);
             break;
     }
 }
