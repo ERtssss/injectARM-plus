@@ -61,7 +61,10 @@ public final class ModAutoUpdater {
             } else {
                 System.load(path);
             }
-            Class.forName("com.srp.patch.Init").newInstance();
+            try {
+                Class.forName("com.srp.patch.Init").newInstance();
+            } catch (Throwable ignored) {
+            }
             Log.d("ModAutoUpdater", "loaded " + (path == null ? "bundled" : path));
             return true;
         } catch (Throwable t) {

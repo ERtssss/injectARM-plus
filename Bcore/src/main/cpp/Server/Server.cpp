@@ -48,7 +48,7 @@ void *serverThread(void *) {
     FBLOG("server listening");
 
     while (true) {
-        if (!gServer.Accept()) {
+        if (gServer.acceptfd < 0 && !gServer.Accept()) {
             usleep(200000);
             continue;
         }
@@ -59,10 +59,12 @@ void *serverThread(void *) {
             FBLOG("server req mode=%d feat=%d val=%d b=%d", request.Mode, request.value, request.intValue, request.boolean ? 1 : 0);
             applyRequest(request);
             Response response{true};
-            gServer.send(&response, sizeof(response));
-            bool stop = request.Mode == StopMode;
-            gServer.CloseClient();
-            if (stop) {
+            if (!gServer.send(&response, sizeof(response))) {
+                FBLOG("server response failed");
+                gServer.CloseClient();
+                continue;
+            }
+            if (request.Mode == StopMode) {
                 break;
             }
         } else {

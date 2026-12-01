@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <unistd.h>
 
 #include "Includes/Logger.h"
@@ -11,12 +12,9 @@
 #include "Client/Sources/Socket/request.h"
 
 static InjectClientSocket client;
+static std::mutex gClientMutex;
 
-bool isSConnected() {
-    return client.connected;
-}
-
-bool Send(int mode, int value, bool boolean, int intValue) {
+bool sendOnce(int mode, int value, bool boolean, int intValue) {
     Request request{};
     request.Mode = mode;
     request.value = value;
@@ -31,14 +29,19 @@ bool Send(int mode, int value, bool boolean, int intValue) {
     return length == sizeof(response) && response.Success;
 }
 
-int startClient() {
+bool isSConnected() {
+    std::lock_guard<std::mutex> lock(gClientMutex);
+    return client.connected;
+}
+
+int connectLocked() {
     if (client.connected) {
         return 0;
     }
     LOGD("client connecting...");
     for (int attempt = 0; attempt < 100; attempt++) {
         client = InjectClientSocket();
-        if (client.Create() && client.Connect() && Send(InitMode, 0, false)) {
+        if (client.Create() && client.Connect() && sendOnce(InitMode, 0, false)) {
             LOGD("client connected attempt=%d", attempt);
             return 0;
         }
@@ -48,9 +51,30 @@ int startClient() {
     return -1;
 }
 
+bool Send(int mode, int value, bool boolean, int intValue) {
+    std::lock_guard<std::mutex> lock(gClientMutex);
+    if (!client.connected && connectLocked() != 0) {
+        return false;
+    }
+    if (!sendOnce(mode, value, boolean, intValue)) {
+        client.Close();
+        if (connectLocked() != 0) {
+            return false;
+        }
+        return sendOnce(mode, value, boolean, intValue);
+    }
+    return true;
+}
+
+int startClient() {
+    std::lock_guard<std::mutex> lock(gClientMutex);
+    return connectLocked();
+}
+
 void stopClient() {
+    std::lock_guard<std::mutex> lock(gClientMutex);
     if (client.connected) {
-        Send(StopMode, 0, false);
+        sendOnce(StopMode, 0, false);
     }
     client.Close();
 }
@@ -81,7 +105,8 @@ void JNICALL MenuInitServer(JNIEnv *, jobject) {
 
 jstring JNICALL MenuDiag(JNIEnv *env, jobject) {
     char buffer[256];
-    snprintf(buffer, sizeof(buffer), "sock:%d", client.connected ? 1 : 0);
+    bool connected = isSConnected();
+    snprintf(buffer, sizeof(buffer), "sock:%d", connected ? 1 : 0);
     return env->NewStringUTF(buffer);
 }
 
@@ -141,7 +166,8 @@ void Changes(JNIEnv *env, jclass, jobject, jint featNum, jstring featName, jint 
     if (featName != nullptr) {
         env->ReleaseStringUTFChars(featName, name);
     }
-    Send(HackMode, featNum, boolean == JNI_TRUE, value);
+    bool sent = Send(HackMode, featNum, boolean == JNI_TRUE, value);
+    LOGD("feature send %d %s", featNum, sent ? "ok" : "fail");
 }
 
 int RegisterMenu(JNIEnv *env) {
