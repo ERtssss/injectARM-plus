@@ -87,7 +87,9 @@ bool isTargetPackage(const char *packageName) {
 }
 
 void setTargetPackage(const char *packageName) {
-    gCurrentPackageTarget.store(isTargetPackage(packageName));
+    bool target = isTargetPackage(packageName);
+    gCurrentPackageTarget.store(target);
+    FBLOG("target pkg=%s match=%d", packageName != nullptr ? packageName : "(null)", target ? 1 : 0);
 }
 
 void startServer() {

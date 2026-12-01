@@ -161,6 +161,17 @@ public class Menu {
     native void Stop();
 
     public void connectServer() {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        InitServer();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, "injectarmplus-connect").start();
+            return;
+        }
         InitServer();
     }
 

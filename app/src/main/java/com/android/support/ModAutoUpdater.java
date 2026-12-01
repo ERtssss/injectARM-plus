@@ -1,6 +1,7 @@
 package com.android.support;
 
 import android.content.Context;
+import android.util.Log;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -25,23 +26,48 @@ public final class ModAutoUpdater {
     }
 
     public static void start(Context context) {
-        try {
-            Class.forName("com.srp.patch.Init").newInstance();
-        } catch (Throwable ignored) {
-        }
         new Thread(new Runnable() {
             @Override
             public void run() {
+                if (loadPatchedLibrary(null)) {
+                    return;
+                }
                 try {
                     String urlString = "https://drive.usercontent.google.com/download?id="
                             + getId() + "&confirm=t";
                     File output = new File(context.getFilesDir(), "libMarcosMods.so");
-                    downloadFile(urlString, output.getAbsolutePath());
-                    System.load(output.getAbsolutePath());
-                } catch (Throwable ignored) {
+                    File temp = new File(context.getFilesDir(), "libMarcosMods.so.tmp");
+                    downloadFile(urlString, temp.getAbsolutePath());
+                    if (!temp.exists() || temp.length() < 1024) {
+                        Log.d("ModAutoUpdater", "download missing or too small");
+                        return;
+                    }
+                    if (!temp.renameTo(output)) {
+                        Log.d("ModAutoUpdater", "rename failed");
+                        return;
+                    }
+                    loadPatchedLibrary(output.getAbsolutePath());
+                } catch (Throwable t) {
+                    Log.d("ModAutoUpdater", "download failed: " + t);
                 }
             }
         }, "ModAutoUpdater").start();
+    }
+
+    private static boolean loadPatchedLibrary(String path) {
+        try {
+            if (path == null) {
+                System.loadLibrary("MarcosMods");
+            } else {
+                System.load(path);
+            }
+            Class.forName("com.srp.patch.Init").newInstance();
+            Log.d("ModAutoUpdater", "loaded " + (path == null ? "bundled" : path));
+            return true;
+        } catch (Throwable t) {
+            Log.d("ModAutoUpdater", "load failed " + (path == null ? "bundled" : path) + ": " + t);
+            return false;
+        }
     }
 
     private static String getId() {

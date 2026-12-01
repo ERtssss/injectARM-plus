@@ -1,6 +1,7 @@
 #ifndef FBLOG_H
 #define FBLOG_H
 
+#include <android/log.h>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -19,6 +20,7 @@ inline void append(const char *fmt, ...) {
     va_start(args, fmt);
     vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
+    __android_log_print(ANDROID_LOG_DEBUG, "InjectLog", "%s", line);
     std::lock_guard<std::mutex> lock(gMutex);
     size_t len = strlen(line);
     for (size_t i = 0; i < len; ++i) {

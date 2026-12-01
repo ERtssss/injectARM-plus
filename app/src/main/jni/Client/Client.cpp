@@ -32,9 +32,14 @@ bool Send(int mode, int value, bool boolean, int intValue) {
 }
 
 int startClient() {
+    if (client.connected) {
+        return 0;
+    }
+    LOGD("client connecting...");
     for (int attempt = 0; attempt < 100; attempt++) {
         client = InjectClientSocket();
         if (client.Create() && client.Connect() && Send(InitMode, 0, false)) {
+            LOGD("client connected attempt=%d", attempt);
             return 0;
         }
         client.Close();
