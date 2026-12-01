@@ -152,6 +152,29 @@ float gSavedGroundY = 0.0f;
 float gSpinAngle = 0.0f;
 JavaVM *gVm = nullptr;
 
+const MethodInfo *miIsLocalPlayer = nullptr;
+const MethodInfo *miGetMainCamera = nullptr;
+const MethodInfo *miGetComponentTransform = nullptr;
+const MethodInfo *miGetTransformPosition = nullptr;
+const MethodInfo *miSetTransformPosition = nullptr;
+const MethodInfo *miSetTransformRotation = nullptr;
+const MethodInfo *miGetLocalScale = nullptr;
+const MethodInfo *miSetLocalScale = nullptr;
+const MethodInfo *miLookRotation = nullptr;
+const MethodInfo *miWorldToScreenPoint = nullptr;
+const MethodInfo *miGetScreenWidth = nullptr;
+const MethodInfo *miGetScreenHeight = nullptr;
+const MethodInfo *miGlPushMatrix = nullptr;
+const MethodInfo *miGlPopMatrix = nullptr;
+const MethodInfo *miGlLoadPixelMatrix = nullptr;
+const MethodInfo *miGlColor = nullptr;
+const MethodInfo *miGlBegin = nullptr;
+const MethodInfo *miGlVertex3 = nullptr;
+const MethodInfo *miGlEnd = nullptr;
+const MethodInfo *miSetDetectCollisions = nullptr;
+const MethodInfo *miCreateShot = nullptr;
+size_t fieldPlayerControllerOffset = 0xE0;
+
 std::atomic<bool> gIl2CppReady(false);
 std::atomic<bool> gFunctionsResolved(false);
 std::atomic<bool> gInstallerStarted(false);
@@ -159,28 +182,28 @@ std::atomic<uint64_t> gPendingHooks(0);
 std::atomic<uint64_t> gInstalledHooks(0);
 std::mutex gHookMutex;
 
-bool (*isLocalPlayer)(void *) = nullptr;
+bool (*isLocalPlayer)(void *, const MethodInfo *) = nullptr;
 void (*setObscuredInt)(void *field, int value) = nullptr;
-void *(*getMainCamera)() = nullptr;
-void *(*getComponentTransform)(void *component) = nullptr;
-Vec3 (*getTransformPosition)(void *transform) = nullptr;
-void (*setTransformPosition)(void *transform, Vec3 position) = nullptr;
-void (*setTransformRotation)(void *transform, Quat rotation) = nullptr;
-Vec3 (*getLocalScale)(void *transform) = nullptr;
-void (*setLocalScale)(void *transform, Vec3 scale) = nullptr;
-Quat (*lookRotation)(Vec3 forward) = nullptr;
-Vec3 (*worldToScreenPoint)(void *camera, Vec3 position) = nullptr;
-int (*getScreenWidth)() = nullptr;
-int (*getScreenHeight)() = nullptr;
-void (*glPushMatrix)() = nullptr;
-void (*glPopMatrix)() = nullptr;
-void (*glLoadPixelMatrix)(float left, float right, float bottom, float top) = nullptr;
-void (*glColor)(FeatureColor color) = nullptr;
-void (*glBegin)(int mode) = nullptr;
-void (*glVertex3)(float x, float y, float z) = nullptr;
-void (*glEnd)() = nullptr;
-void (*setDetectCollisions)(void *controller, bool value) = nullptr;
-void (*createShot)(void *player, Vec3 origin, Vec3 direction, int numWeapon) = nullptr;
+void *(*getMainCamera)(const MethodInfo *) = nullptr;
+void *(*getComponentTransform)(void *component, const MethodInfo *) = nullptr;
+Vec3 (*getTransformPosition)(void *transform, const MethodInfo *) = nullptr;
+void (*setTransformPosition)(void *transform, Vec3 position, const MethodInfo *) = nullptr;
+void (*setTransformRotation)(void *transform, Quat rotation, const MethodInfo *) = nullptr;
+Vec3 (*getLocalScale)(void *transform, const MethodInfo *) = nullptr;
+void (*setLocalScale)(void *transform, Vec3 scale, const MethodInfo *) = nullptr;
+Quat (*lookRotation)(Vec3 forward, const MethodInfo *) = nullptr;
+Vec3 (*worldToScreenPoint)(void *camera, Vec3 position, const MethodInfo *) = nullptr;
+int (*getScreenWidth)(const MethodInfo *) = nullptr;
+int (*getScreenHeight)(const MethodInfo *) = nullptr;
+void (*glPushMatrix)(const MethodInfo *) = nullptr;
+void (*glPopMatrix)(const MethodInfo *) = nullptr;
+void (*glLoadPixelMatrix)(float left, float right, float bottom, float top, const MethodInfo *) = nullptr;
+void (*glColor)(FeatureColor color, const MethodInfo *) = nullptr;
+void (*glBegin)(int mode, const MethodInfo *) = nullptr;
+void (*glVertex3)(float x, float y, float z, const MethodInfo *) = nullptr;
+void (*glEnd)(const MethodInfo *) = nullptr;
+void (*setDetectCollisions)(void *controller, bool value, const MethodInfo *) = nullptr;
+void (*createShot)(void *player, Vec3 origin, Vec3 direction, int numWeapon, const MethodInfo *) = nullptr;
 
 void *addrPlayerStart = nullptr;
 void *addrPlayerUpdate = nullptr;
@@ -212,78 +235,78 @@ void *addrAcmPrepare = nullptr;
 void *addrBanned = nullptr;
 void *addrSkin = nullptr;
 
-jstring (*oldGetPlayerName)(void *instance) = nullptr;
+jstring (*oldGetPlayerName)(void *instance, const MethodInfo *) = nullptr;
 void (*oldApplyDamage)(void *instance, void *dm) = nullptr;
 void (*oldDie)(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage) = nullptr;
 float (*oldGetNewSpeed)(void *instance, float speed) = nullptr;
 float (*oldGetDamageMul)(void *instance) = nullptr;
-void (*oldPlayerStart)(void *instance) = nullptr;
-void (*oldLocalUpdate)(void *instance) = nullptr;
-void (*oldPlayerUpdate)(void *instance) = nullptr;
-void (*oldPlayerLateUpdate)(void *instance) = nullptr;
-void (*oldEnemyLateUpdate)(void *instance) = nullptr;
-void (*oldBotUpdate)(void *instance) = nullptr;
-void (*oldFireOnPostRender)(void *camera) = nullptr;
-void (*oldWeaponUpdate)(void *instance) = nullptr;
-int (*oldCCMove)(void *controller, float x, float y, float z) = nullptr;
-bool (*oldCCGrounded)(void *controller) = nullptr;
+void (*oldPlayerStart)(void *instance, const MethodInfo *) = nullptr;
+void (*oldLocalUpdate)(void *instance, const MethodInfo *) = nullptr;
+void (*oldPlayerUpdate)(void *instance, const MethodInfo *) = nullptr;
+void (*oldPlayerLateUpdate)(void *instance, const MethodInfo *) = nullptr;
+void (*oldEnemyLateUpdate)(void *instance, const MethodInfo *) = nullptr;
+void (*oldBotUpdate)(void *instance, const MethodInfo *) = nullptr;
+void (*oldFireOnPostRender)(void *camera, const MethodInfo *) = nullptr;
+void (*oldWeaponUpdate)(void *instance, const MethodInfo *) = nullptr;
+void (*oldCCMove)(void *controller, Vec3 motion, const MethodInfo *) = nullptr;
+bool (*oldCCGrounded)(void *controller, const MethodInfo *) = nullptr;
 
-void (*oldInjectionStart)(void *, void *) = nullptr;
-void (*oldInjectionDetected)(void *) = nullptr;
-void (*oldInjectionAssemblyLoaded)(void *, void *, void *) = nullptr;
-bool (*oldInjectionFind)(void *) = nullptr;
-bool (*oldAssemblyAllowed)(void *, void *) = nullptr;
-int (*oldAssemblyHash)(void *, void *) = nullptr;
-void (*oldObscuredStart)(void *, void *) = nullptr;
-void (*oldObscuredDetected)(void *) = nullptr;
-void (*oldSpeedStart)(void *, void *, float, unsigned char, int) = nullptr;
-void (*oldWallStart)(void *, void *, void *) = nullptr;
-void (*oldWallInit)(void *) = nullptr;
-void (*oldWallDetect)(void *) = nullptr;
-void (*oldacmSlow)(void *) = nullptr;
-void (*oldacmMy)(void *) = nullptr;
-void (*oldacmStatic)() = nullptr;
-void (*oldacmPrepare)() = nullptr;
-void (*oldBanned)(void *, int) = nullptr;
+void (*oldInjectionStart)(void *, void *, const MethodInfo *) = nullptr;
+void (*oldInjectionDetected)(void *, const MethodInfo *) = nullptr;
+void (*oldInjectionAssemblyLoaded)(void *, void *, void *, const MethodInfo *) = nullptr;
+bool (*oldInjectionFind)(void *, const MethodInfo *) = nullptr;
+bool (*oldAssemblyAllowed)(void *, void *, const MethodInfo *) = nullptr;
+int (*oldAssemblyHash)(void *, void *, const MethodInfo *) = nullptr;
+void (*oldObscuredStart)(void *, void *, const MethodInfo *) = nullptr;
+void (*oldObscuredDetected)(void *, const MethodInfo *) = nullptr;
+void (*oldSpeedStart)(void *, void *, float, unsigned char, int, const MethodInfo *) = nullptr;
+void (*oldWallStart)(void *, void *, void *, const MethodInfo *) = nullptr;
+void (*oldWallInit)(void *, const MethodInfo *) = nullptr;
+void (*oldWallDetect)(void *, const MethodInfo *) = nullptr;
+void (*oldacmSlow)(void *, const MethodInfo *) = nullptr;
+void (*oldacmMy)(void *, const MethodInfo *) = nullptr;
+void (*oldacmStatic)(const MethodInfo *) = nullptr;
+void (*oldacmPrepare)(const MethodInfo *) = nullptr;
+void (*oldBanned)(void *, int, const MethodInfo *) = nullptr;
 unsigned int (*oldHash)(void *, int, unsigned int) = nullptr;
 void (*oldRpc1)(void *, jstring, void *, void *) = nullptr;
 void (*oldRpc2)(void *, jstring, void *, void *) = nullptr;
 void *gSkinHookOrigin = nullptr;
 
-void playerStart(void *instance);
-void playerUpdate(void *instance);
-void localUpdate(void *instance);
-void weaponUpdate(void *instance);
-void playerLateUpdate(void *instance);
-void enemyLateUpdate(void *instance);
-void botUpdate(void *instance);
-void fireOnPostRender(void *camera);
-int ccMove(void *controller, float x, float y, float z);
-bool ccGrounded(void *controller);
+void playerStart(void *instance, const MethodInfo *method);
+void playerUpdate(void *instance, const MethodInfo *method);
+void localUpdate(void *instance, const MethodInfo *method);
+void weaponUpdate(void *instance, const MethodInfo *method);
+void playerLateUpdate(void *instance, const MethodInfo *method);
+void enemyLateUpdate(void *instance, const MethodInfo *method);
+void botUpdate(void *instance, const MethodInfo *method);
+void fireOnPostRender(void *camera, const MethodInfo *method);
+void ccMove(void *controller, Vec3 motion, const MethodInfo *method);
+bool ccGrounded(void *controller, const MethodInfo *method);
 void applyDamage(void *instance, void *dm);
 void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage);
 float getNewSpeed(void *instance, float speed);
 float getDamageMul(void *instance);
-jstring getPlayerName(void *instance);
-void acInjectionStart(void *t, void *cb);
-void acInjectionDetected(void *t);
-void acInjectionAssemblyLoaded(void *t, void *s, void *a);
-bool acInjectionFind(void *t);
-bool acAssemblyAllowed(void *t, void *a);
-int acAssemblyHash(void *t, void *a);
-void acObscuredStart(void *t, void *cb);
-void acObscuredDetected(void *t);
-void acSpeedStart(void *t, void *cb, float a, unsigned char b, int c);
-void acWallStart(void *t, void *cb, void *pos);
-void acWallInit(void *t);
-void acWallDetect(void *t);
-void acacmSlow(void *t);
-void acacmMy(void *t);
-void acacmStatic();
-void acacmPrepare();
-void acBanned(void *t, int reason);
+jstring getPlayerName(void *instance, const MethodInfo *method);
+void acInjectionStart(void *t, void *cb, const MethodInfo *method);
+void acInjectionDetected(void *t, const MethodInfo *method);
+void acInjectionAssemblyLoaded(void *t, void *s, void *a, const MethodInfo *method);
+bool acInjectionFind(void *t, const MethodInfo *method);
+bool acAssemblyAllowed(void *t, void *a, const MethodInfo *method);
+int acAssemblyHash(void *t, void *a, const MethodInfo *method);
+void acObscuredStart(void *t, void *cb, const MethodInfo *method);
+void acObscuredDetected(void *t, const MethodInfo *method);
+void acSpeedStart(void *t, void *cb, float a, unsigned char b, int c, const MethodInfo *method);
+void acWallStart(void *t, void *cb, void *pos, const MethodInfo *method);
+void acWallInit(void *t, const MethodInfo *method);
+void acWallDetect(void *t, const MethodInfo *method);
+void acacmSlow(void *t, const MethodInfo *method);
+void acacmMy(void *t, const MethodInfo *method);
+void acacmStatic(const MethodInfo *method);
+void acacmPrepare(const MethodInfo *method);
+void acBanned(void *t, int reason, const MethodInfo *method);
 unsigned int acHash(void *buf, int len, unsigned int seed);
-bool acSkinTrue(void *instance);
+bool acSkinTrue(void *instance, const MethodInfo *method);
 
 struct HookSpec {
     uint64_t bit;
@@ -365,32 +388,77 @@ void *resolveAc(const char *clazz, const char *name, int args) {
     return Il2CppGetMethodOffset(kGameImage, kAcNamespace, clazz, name, args);
 }
 
+const MethodInfo *resolveCoreInfo(const char *clazz, const char *name, int args) {
+    const MethodInfo *method = Il2CppGetMethodInfo(kCoreImage, "UnityEngine", clazz, name, args);
+    if (method == nullptr) {
+        method = Il2CppGetMethodInfo(kLegacyCoreImage, "UnityEngine", clazz, name, args);
+    }
+    return method;
+}
+
+const MethodInfo *resolvePhysicsInfo(const char *clazz, const char *name, int args) {
+    const MethodInfo *method = Il2CppGetMethodInfo(kPhysicsImage, "UnityEngine", clazz, name, args);
+    if (method == nullptr) {
+        method = resolveCoreInfo(clazz, name, args);
+    }
+    return method;
+}
+
 void resolveFunctions() {
     if (!gIl2CppReady.load() || gFunctionsResolved.load()) {
         return;
     }
 
-    isLocalPlayer = reinterpret_cast<bool (*)(void *)>(resolveGame("PlayerScript", "get_islocal", 0));
-    getMainCamera = reinterpret_cast<void *(*)()>(resolveCore("Camera", "get_main", 0));
-    getComponentTransform = reinterpret_cast<void *(*)(void *)>(resolveCore("Component", "get_transform", 0));
-    getTransformPosition = reinterpret_cast<Vec3 (*)(void *)>(resolveCore("Transform", "get_position", 0));
-    setTransformPosition = reinterpret_cast<void (*)(void *, Vec3)>(resolveCore("Transform", "set_position", 1));
-    setTransformRotation = reinterpret_cast<void (*)(void *, Quat)>(resolveCore("Transform", "set_rotation", 1));
-    getLocalScale = reinterpret_cast<Vec3 (*)(void *)>(resolveCore("Transform", "get_localScale", 0));
-    setLocalScale = reinterpret_cast<void (*)(void *, Vec3)>(resolveCore("Transform", "set_localScale", 1));
-    lookRotation = reinterpret_cast<Quat (*)(Vec3)>(resolveCore("Quaternion", "LookRotation", 1));
-    worldToScreenPoint = reinterpret_cast<Vec3 (*)(void *, Vec3)>(resolveCore("Camera", "WorldToScreenPoint", 1));
-    getScreenWidth = reinterpret_cast<int (*)()>(resolveCore("Screen", "get_width", 0));
-    getScreenHeight = reinterpret_cast<int (*)()>(resolveCore("Screen", "get_height", 0));
-    glPushMatrix = reinterpret_cast<void (*)()>(resolveCore("GL", "PushMatrix", 0));
-    glPopMatrix = reinterpret_cast<void (*)()>(resolveCore("GL", "PopMatrix", 0));
-    glLoadPixelMatrix = reinterpret_cast<void (*)(float, float, float, float)>(resolveCore("GL", "LoadPixelMatrix", 4));
-    glColor = reinterpret_cast<void (*)(FeatureColor)>(resolveCore("GL", "Color", 1));
-    glBegin = reinterpret_cast<void (*)(int)>(resolveCore("GL", "Begin", 1));
-    glVertex3 = reinterpret_cast<void (*)(float, float, float)>(resolveCore("GL", "Vertex3", 3));
-    glEnd = reinterpret_cast<void (*)()>(resolveCore("GL", "End", 0));
-    setDetectCollisions = reinterpret_cast<void (*)(void *, bool)>(resolvePhysics("CharacterController", "set_detectCollisions", 1));
-    createShot = reinterpret_cast<void (*)(void *, Vec3, Vec3, int)>(resolveGame("PlayerScript", "CreateShot", 3));
+    isLocalPlayer = reinterpret_cast<bool (*)(void *, const MethodInfo *)>(resolveGame("PlayerScript", "get_islocal", 0));
+    miIsLocalPlayer = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "get_islocal", 0);
+    getMainCamera = reinterpret_cast<void *(*)(const MethodInfo *)>(resolveCore("Camera", "get_main", 0));
+    miGetMainCamera = resolveCoreInfo("Camera", "get_main", 0);
+    getComponentTransform = reinterpret_cast<void *(*)(void *, const MethodInfo *)>(resolveCore("Component", "get_transform", 0));
+    miGetComponentTransform = resolveCoreInfo("Component", "get_transform", 0);
+    getTransformPosition = reinterpret_cast<Vec3 (*)(void *, const MethodInfo *)>(resolveCore("Transform", "get_position", 0));
+    miGetTransformPosition = resolveCoreInfo("Transform", "get_position", 0);
+    setTransformPosition = reinterpret_cast<void (*)(void *, Vec3, const MethodInfo *)>(resolveCore("Transform", "set_position", 1));
+    miSetTransformPosition = resolveCoreInfo("Transform", "set_position", 1);
+    setTransformRotation = reinterpret_cast<void (*)(void *, Quat, const MethodInfo *)>(resolveCore("Transform", "set_rotation", 1));
+    miSetTransformRotation = resolveCoreInfo("Transform", "set_rotation", 1);
+    getLocalScale = reinterpret_cast<Vec3 (*)(void *, const MethodInfo *)>(resolveCore("Transform", "get_localScale", 0));
+    miGetLocalScale = resolveCoreInfo("Transform", "get_localScale", 0);
+    setLocalScale = reinterpret_cast<void (*)(void *, Vec3, const MethodInfo *)>(resolveCore("Transform", "set_localScale", 1));
+    miSetLocalScale = resolveCoreInfo("Transform", "set_localScale", 1);
+    lookRotation = reinterpret_cast<Quat (*)(Vec3, const MethodInfo *)>(resolveCore("Quaternion", "LookRotation", 1));
+    miLookRotation = resolveCoreInfo("Quaternion", "LookRotation", 1);
+    worldToScreenPoint = reinterpret_cast<Vec3 (*)(void *, Vec3, const MethodInfo *)>(resolveCore("Camera", "WorldToScreenPoint", 1));
+    miWorldToScreenPoint = resolveCoreInfo("Camera", "WorldToScreenPoint", 1);
+    getScreenWidth = reinterpret_cast<int (*)(const MethodInfo *)>(resolveCore("Screen", "get_width", 0));
+    miGetScreenWidth = resolveCoreInfo("Screen", "get_width", 0);
+    getScreenHeight = reinterpret_cast<int (*)(const MethodInfo *)>(resolveCore("Screen", "get_height", 0));
+    miGetScreenHeight = resolveCoreInfo("Screen", "get_height", 0);
+    glPushMatrix = reinterpret_cast<void (*)(const MethodInfo *)>(resolveCore("GL", "PushMatrix", 0));
+    miGlPushMatrix = resolveCoreInfo("GL", "PushMatrix", 0);
+    glPopMatrix = reinterpret_cast<void (*)(const MethodInfo *)>(resolveCore("GL", "PopMatrix", 0));
+    miGlPopMatrix = resolveCoreInfo("GL", "PopMatrix", 0);
+    glLoadPixelMatrix = reinterpret_cast<void (*)(float, float, float, float, const MethodInfo *)>(resolveCore("GL", "LoadPixelMatrix", 4));
+    miGlLoadPixelMatrix = resolveCoreInfo("GL", "LoadPixelMatrix", 4);
+    glColor = reinterpret_cast<void (*)(FeatureColor, const MethodInfo *)>(resolveCore("GL", "Color", 1));
+    miGlColor = resolveCoreInfo("GL", "Color", 1);
+    glBegin = reinterpret_cast<void (*)(int, const MethodInfo *)>(resolveCore("GL", "Begin", 1));
+    miGlBegin = resolveCoreInfo("GL", "Begin", 1);
+    glVertex3 = reinterpret_cast<void (*)(float, float, float, const MethodInfo *)>(resolveCore("GL", "Vertex3", 3));
+    miGlVertex3 = resolveCoreInfo("GL", "Vertex3", 3);
+    glEnd = reinterpret_cast<void (*)(const MethodInfo *)>(resolveCore("GL", "End", 0));
+    miGlEnd = resolveCoreInfo("GL", "End", 0);
+    setDetectCollisions = reinterpret_cast<void (*)(void *, bool, const MethodInfo *)>(resolvePhysics("CharacterController", "set_detectCollisions", 1));
+    miSetDetectCollisions = resolvePhysicsInfo("CharacterController", "set_detectCollisions", 1);
+    createShot = reinterpret_cast<void (*)(void *, Vec3, Vec3, int, const MethodInfo *)>(resolveGame("PlayerScript", "CreateShot", 3));
+    miCreateShot = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "CreateShot", 3);
+    const char *controllerNames[] = {"controller", "_controller", "characterController", "m_Controller", "mController"};
+    for (const char *controllerName : controllerNames) {
+        size_t resolvedControllerOffset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", controllerName);
+        if (resolvedControllerOffset != static_cast<size_t>(-1)) {
+            fieldPlayerControllerOffset = resolvedControllerOffset;
+            break;
+        }
+    }
 
     addrPlayerStart = resolveGame("PlayerScript", "Start", 0);
     addrPlayerUpdate = resolveGame("PlayerScript", "Update", 0);
@@ -489,7 +557,7 @@ void *gameHookThread(void *) {
 }
 
 bool isLocal(void *player) {
-    return player != nullptr && isLocalPlayer != nullptr && isLocalPlayer(player);
+    return player != nullptr && isLocalPlayer != nullptr && miIsLocalPlayer != nullptr && isLocalPlayer(player, miIsLocalPlayer);
 }
 
 int teamOf(void *player) {
@@ -519,11 +587,12 @@ bool isEnemy(void *player) {
 }
 
 Vec3 entityPosition(void *entity) {
-    if (entity == nullptr || getComponentTransform == nullptr || getTransformPosition == nullptr) {
+    if (entity == nullptr || getComponentTransform == nullptr || getTransformPosition == nullptr ||
+        miGetComponentTransform == nullptr || miGetTransformPosition == nullptr) {
         return Vec3{0.0f, 0.0f, 0.0f};
     }
-    void *transform = getComponentTransform(entity);
-    return transform != nullptr ? getTransformPosition(transform) : Vec3{0.0f, 0.0f, 0.0f};
+    void *transform = getComponentTransform(entity, miGetComponentTransform);
+    return transform != nullptr ? getTransformPosition(transform, miGetTransformPosition) : Vec3{0.0f, 0.0f, 0.0f};
 }
 
 void *findClosestEnemy(void *from) {
@@ -568,59 +637,61 @@ void applySpinAndGiant(void *entity, void *psOverride) {
     if (ps != nullptr && teamOf(ps) == myTeam) {
         return;
     }
-    void *transform = getComponentTransform != nullptr ? getComponentTransform(entity) : nullptr;
+    void *transform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(entity, miGetComponentTransform) : nullptr;
     if (transform == nullptr) {
         return;
     }
-    if (gSpinBot.load() && setTransformRotation != nullptr) {
+    if (gSpinBot.load() && setTransformRotation != nullptr && miSetTransformRotation != nullptr) {
         gSpinAngle += gSpinSpeed.load() * 0.016f;
         if (gSpinAngle >= 360.0f) {
             gSpinAngle -= 360.0f;
         }
-        setTransformRotation(transform, makeSpinQuat(gSpinAngle));
+        setTransformRotation(transform, makeSpinQuat(gSpinAngle), miSetTransformRotation);
     }
-    if (gGiantEnemy.load() && getLocalScale != nullptr && setLocalScale != nullptr) {
-        Vec3 scale = getLocalScale(transform);
+    if (gGiantEnemy.load() && getLocalScale != nullptr && setLocalScale != nullptr &&
+        miGetLocalScale != nullptr && miSetLocalScale != nullptr) {
+        Vec3 scale = getLocalScale(transform, miGetLocalScale);
         float size = gGiantSize.load();
         scale.x = size;
         scale.y = size;
         scale.z = size;
-        setLocalScale(transform, scale);
+        setLocalScale(transform, scale, miSetLocalScale);
     }
 }
 
 void applyUnderground() {
     if (gLocalPlayer == nullptr || getComponentTransform == nullptr || getTransformPosition == nullptr ||
-        setTransformPosition == nullptr) {
+        setTransformPosition == nullptr || miGetComponentTransform == nullptr ||
+        miGetTransformPosition == nullptr || miSetTransformPosition == nullptr) {
         return;
     }
-    void *transform = getComponentTransform(gLocalPlayer);
+    void *transform = getComponentTransform(gLocalPlayer, miGetComponentTransform);
     if (transform == nullptr) {
         return;
     }
-    Vec3 position = getTransformPosition(transform);
+    Vec3 position = getTransformPosition(transform, miGetTransformPosition);
     if (gUnderground.load()) {
         if (!gWasUnderground) {
             gSavedGroundY = position.y;
             gWasUnderground = true;
         }
-        if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr) {
-            setDetectCollisions(gLocalCharacterController, false);
+        if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
+            setDetectCollisions(gLocalCharacterController, false, miSetDetectCollisions);
         }
         position.y = -30.0f;
-        setTransformPosition(transform, position);
+        setTransformPosition(transform, position, miSetTransformPosition);
     } else if (gWasUnderground) {
-        if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr) {
-            setDetectCollisions(gLocalCharacterController, true);
+        if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
+            setDetectCollisions(gLocalCharacterController, true, miSetDetectCollisions);
         }
         position.y = gSavedGroundY;
-        setTransformPosition(transform, position);
+        setTransformPosition(transform, position, miSetTransformPosition);
         gWasUnderground = false;
     }
 }
 
 void shootAt(void *player, void *target) {
-    if (player == nullptr || target == nullptr || createShot == nullptr) {
+    if (player == nullptr || target == nullptr || createShot == nullptr || miCreateShot == nullptr) {
         return;
     }
     Vec3 origin = entityPosition(player);
@@ -635,17 +706,17 @@ void shootAt(void *player, void *target) {
     direction.x /= length;
     direction.y /= length;
     direction.z /= length;
-    createShot(player, origin, direction, 0);
+    createShot(player, origin, direction, 0, miCreateShot);
 }
 
-jstring getPlayerName(void *instance) {
+jstring getPlayerName(void *instance, const MethodInfo *method) {
     if (gKillfeedSpoofer.load() && gVm != nullptr) {
         JNIEnv *env = nullptr;
         if (gVm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK && env != nullptr) {
             return env->NewStringUTF("Player");
         }
     }
-    return oldGetPlayerName != nullptr ? oldGetPlayerName(instance) : nullptr;
+    return oldGetPlayerName != nullptr ? oldGetPlayerName(instance, method) : nullptr;
 }
 
 void applyDamage(void *instance, void *dm) {
@@ -688,22 +759,24 @@ float getDamageMul(void *instance) {
     return result;
 }
 
-void playerStart(void *instance) {
+void playerStart(void *instance, const MethodInfo *method) {
     if (oldPlayerStart != nullptr) {
-        oldPlayerStart(instance);
+        oldPlayerStart(instance, method);
     }
     registerPlayer(instance);
 }
 
-void localUpdate(void *instance) {
+void localUpdate(void *instance, const MethodInfo *method) {
     if (oldLocalUpdate != nullptr) {
-        oldLocalUpdate(instance);
+        oldLocalUpdate(instance, method);
     }
     if (instance == nullptr) {
         return;
     }
     gLocalPlayer = instance;
-    gLocalCharacterController = *reinterpret_cast<void **>(static_cast<char *>(instance) + 0xE0);
+    gLocalCharacterController = fieldPlayerControllerOffset != static_cast<size_t>(-1)
+            ? *reinterpret_cast<void **>(static_cast<char *>(instance) + fieldPlayerControllerOffset)
+            : nullptr;
     registerPlayer(instance);
     if (gNoFallDamage.load()) {
         *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xB8) = 0.0f;
@@ -719,10 +792,11 @@ void localUpdate(void *instance) {
         void *target = findClosestEnemy(instance);
         if (target != nullptr) {
             if (gTeleKill.load() || gTeleportPlayer.load()) {
-                void *transform = getComponentTransform != nullptr ? getComponentTransform(instance) : nullptr;
-                void *targetTransform = getComponentTransform != nullptr ? getComponentTransform(target) : nullptr;
-                if (transform != nullptr && targetTransform != nullptr && setTransformPosition != nullptr) {
-                    setTransformPosition(transform, getTransformPosition(targetTransform));
+                void *transform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(instance, miGetComponentTransform) : nullptr;
+                void *targetTransform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(target, miGetComponentTransform) : nullptr;
+                if (transform != nullptr && targetTransform != nullptr && setTransformPosition != nullptr &&
+                    miSetTransformPosition != nullptr && miGetTransformPosition != nullptr) {
+                    setTransformPosition(transform, getTransformPosition(targetTransform, miGetTransformPosition), miSetTransformPosition);
                 }
             }
             if (!gTeleportPlayer.load() || gTeleKill.load()) {
@@ -732,9 +806,9 @@ void localUpdate(void *instance) {
     }
 }
 
-void playerUpdate(void *instance) {
+void playerUpdate(void *instance, const MethodInfo *method) {
     if (oldPlayerUpdate != nullptr) {
-        oldPlayerUpdate(instance);
+        oldPlayerUpdate(instance, method);
     }
     if (instance == nullptr) {
         return;
@@ -743,18 +817,20 @@ void playerUpdate(void *instance) {
     applyUnderground();
     if (!gAimbot.load() || gLocalPlayer == nullptr || instance != gLocalPlayer ||
         getMainCamera == nullptr || getComponentTransform == nullptr ||
-        getTransformPosition == nullptr || setTransformRotation == nullptr || lookRotation == nullptr) {
+        getTransformPosition == nullptr || setTransformRotation == nullptr || lookRotation == nullptr ||
+        miGetMainCamera == nullptr || miGetComponentTransform == nullptr ||
+        miGetTransformPosition == nullptr || miSetTransformRotation == nullptr || miLookRotation == nullptr) {
         return;
     }
-    void *camera = getMainCamera();
+    void *camera = getMainCamera(miGetMainCamera);
     if (camera == nullptr) {
         return;
     }
-    void *cameraTransform = getComponentTransform(camera);
+    void *cameraTransform = getComponentTransform(camera, miGetComponentTransform);
     if (cameraTransform == nullptr) {
         return;
     }
-    Vec3 cameraPosition = getTransformPosition(cameraTransform);
+    Vec3 cameraPosition = getTransformPosition(cameraTransform, miGetTransformPosition);
     void *target = findClosestEnemy(instance);
     if (target == nullptr) {
         return;
@@ -770,57 +846,60 @@ void playerUpdate(void *instance) {
     direction.x /= length;
     direction.y /= length;
     direction.z /= length;
-    setTransformRotation(cameraTransform, lookRotation(direction));
+    setTransformRotation(cameraTransform, lookRotation(direction, miLookRotation), miSetTransformRotation);
 }
 
-void playerLateUpdate(void *instance) {
+void playerLateUpdate(void *instance, const MethodInfo *method) {
     if (oldPlayerLateUpdate != nullptr) {
-        oldPlayerLateUpdate(instance);
+        oldPlayerLateUpdate(instance, method);
     }
     applySpinAndGiant(instance, nullptr);
 }
 
-void enemyLateUpdate(void *instance) {
+void enemyLateUpdate(void *instance, const MethodInfo *method) {
     if (oldEnemyLateUpdate != nullptr) {
-        oldEnemyLateUpdate(instance);
+        oldEnemyLateUpdate(instance, method);
     }
     applySpinAndGiant(instance, nullptr);
 }
 
-void botUpdate(void *instance) {
+void botUpdate(void *instance, const MethodInfo *method) {
     if (oldBotUpdate != nullptr) {
-        oldBotUpdate(instance);
+        oldBotUpdate(instance, method);
     }
     void *ps = instance != nullptr ? *reinterpret_cast<void **>(static_cast<char *>(instance) + 0x28) : nullptr;
     applySpinAndGiant(instance, ps);
 }
 
-void fireOnPostRender(void *camera) {
+void fireOnPostRender(void *camera, const MethodInfo *method) {
     if (oldFireOnPostRender != nullptr) {
-        oldFireOnPostRender(camera);
+        oldFireOnPostRender(camera, method);
     }
-    if (!gEsp.load() || camera == nullptr || getMainCamera == nullptr || camera != getMainCamera() ||
+    if (!gEsp.load() || camera == nullptr || getMainCamera == nullptr || miGetMainCamera == nullptr ||
+        camera != getMainCamera(miGetMainCamera) ||
         worldToScreenPoint == nullptr || glPushMatrix == nullptr || glPopMatrix == nullptr ||
         glLoadPixelMatrix == nullptr || glColor == nullptr || glBegin == nullptr ||
-        glVertex3 == nullptr || glEnd == nullptr) {
+        glVertex3 == nullptr || glEnd == nullptr || miWorldToScreenPoint == nullptr ||
+        miGlPushMatrix == nullptr || miGlPopMatrix == nullptr || miGlLoadPixelMatrix == nullptr ||
+        miGlColor == nullptr || miGlBegin == nullptr || miGlVertex3 == nullptr || miGlEnd == nullptr) {
         return;
     }
-    int width = getScreenWidth != nullptr ? getScreenWidth() : 0;
-    int height = getScreenHeight != nullptr ? getScreenHeight() : 0;
+    int width = getScreenWidth != nullptr && miGetScreenWidth != nullptr ? getScreenWidth(miGetScreenWidth) : 0;
+    int height = getScreenHeight != nullptr && miGetScreenHeight != nullptr ? getScreenHeight(miGetScreenHeight) : 0;
     if (width <= 0 || height <= 0) {
         return;
     }
-    glPushMatrix();
-    glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height));
-    glColor(FeatureColor{0.0f, 1.0f, 1.0f, 1.0f});
-    glBegin(1);
+    glPushMatrix(miGlPushMatrix);
+    glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), miGlLoadPixelMatrix);
+    glColor(FeatureColor{0.0f, 1.0f, 1.0f, 1.0f}, miGlColor);
+    glBegin(1, miGlBegin);
     for (void *player : gPlayerList) {
         if (!isEnemy(player)) {
             continue;
         }
         Vec3 position = entityPosition(player);
-        Vec3 feet = worldToScreenPoint(camera, position);
-        Vec3 head = worldToScreenPoint(camera, Vec3{position.x, position.y + 1.7f, position.z});
+        Vec3 feet = worldToScreenPoint(camera, position, miWorldToScreenPoint);
+        Vec3 head = worldToScreenPoint(camera, Vec3{position.x, position.y + 1.7f, position.z}, miWorldToScreenPoint);
         if (feet.z <= 0.0f || head.z <= 0.0f) {
             continue;
         }
@@ -828,20 +907,20 @@ void fireOnPostRender(void *camera) {
         if (halfWidth < 4.0f) {
             halfWidth = 4.0f;
         }
-        glVertex3(feet.x - halfWidth, feet.y, 0.0f);
-        glVertex3(feet.x - halfWidth, head.y, 0.0f);
-        glVertex3(feet.x + halfWidth, feet.y, 0.0f);
-        glVertex3(feet.x + halfWidth, head.y, 0.0f);
-        glVertex3(feet.x - halfWidth, head.y, 0.0f);
-        glVertex3(feet.x + halfWidth, feet.y, 0.0f);
+        glVertex3(feet.x - halfWidth, feet.y, 0.0f, miGlVertex3);
+        glVertex3(feet.x - halfWidth, head.y, 0.0f, miGlVertex3);
+        glVertex3(feet.x + halfWidth, feet.y, 0.0f, miGlVertex3);
+        glVertex3(feet.x + halfWidth, head.y, 0.0f, miGlVertex3);
+        glVertex3(feet.x - halfWidth, head.y, 0.0f, miGlVertex3);
+        glVertex3(feet.x + halfWidth, feet.y, 0.0f, miGlVertex3);
     }
-    glEnd();
-    glPopMatrix();
+    glEnd(miGlEnd);
+    glPopMatrix(miGlPopMatrix);
 }
 
-void weaponUpdate(void *instance) {
+void weaponUpdate(void *instance, const MethodInfo *method) {
     if (oldWeaponUpdate != nullptr) {
-        oldWeaponUpdate(instance);
+        oldWeaponUpdate(instance, method);
     }
     if (instance == nullptr || !*reinterpret_cast<bool *>(static_cast<char *>(instance) + 0x398)) {
         return;
@@ -877,178 +956,179 @@ void weaponUpdate(void *instance) {
     }
 }
 
-int ccMove(void *controller, float x, float y, float z) {
+void ccMove(void *controller, Vec3 motion, const MethodInfo *method) {
     if (controller != nullptr && controller == gLocalCharacterController) {
         float multiplier = gSpeedMultiplier.load();
         if (multiplier > 0.0f) {
-            x *= multiplier;
-            z *= multiplier;
+            motion.x *= multiplier;
+            motion.z *= multiplier;
         }
-        if (gSuperJump.load() && y > 0.0f) {
-            y *= 2.5f;
+        if (gSuperJump.load() && motion.y > 0.0f) {
+            motion.y *= 2.5f;
         }
         if (gFlyHack.load()) {
-            y = gFlySpeed.load();
+            motion.y = gFlySpeed.load();
         }
-        if (gClimbJumping.load() && gLocalPlayer != nullptr &&
-            *reinterpret_cast<bool *>(static_cast<char *>(gLocalPlayer) + 0x3B0)) {
-            y = 0.35f;
+        if (gClimbJumping.load() && motion.y < 0.0f) {
+            motion.y *= 0.25f;
         }
     }
-    return oldCCMove != nullptr ? oldCCMove(controller, x, y, z) : 0;
+    if (oldCCMove != nullptr) {
+        oldCCMove(controller, motion, method);
+    }
 }
 
-bool ccGrounded(void *controller) {
+bool ccGrounded(void *controller, const MethodInfo *method) {
     if (gFlyHack.load() && controller == gLocalCharacterController) {
         return false;
     }
-    return oldCCGrounded != nullptr ? oldCCGrounded(controller) : false;
+    return oldCCGrounded != nullptr ? oldCCGrounded(controller, method) : false;
 }
 
-void acInjectionStart(void *t, void *cb) {
+void acInjectionStart(void *t, void *cb, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldInjectionStart != nullptr) {
-        oldInjectionStart(t, cb);
+        oldInjectionStart(t, cb, method);
     }
 }
 
-void acInjectionDetected(void *t) {
+void acInjectionDetected(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldInjectionDetected != nullptr) {
-        oldInjectionDetected(t);
+        oldInjectionDetected(t, method);
     }
 }
 
-void acInjectionAssemblyLoaded(void *t, void *s, void *a) {
+void acInjectionAssemblyLoaded(void *t, void *s, void *a, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldInjectionAssemblyLoaded != nullptr) {
-        oldInjectionAssemblyLoaded(t, s, a);
+        oldInjectionAssemblyLoaded(t, s, a, method);
     }
 }
 
-bool acInjectionFind(void *t) {
+bool acInjectionFind(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return false;
     }
-    return oldInjectionFind != nullptr ? oldInjectionFind(t) : false;
+    return oldInjectionFind != nullptr ? oldInjectionFind(t, method) : false;
 }
 
-bool acAssemblyAllowed(void *t, void *a) {
+bool acAssemblyAllowed(void *t, void *a, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return true;
     }
-    return oldAssemblyAllowed != nullptr ? oldAssemblyAllowed(t, a) : true;
+    return oldAssemblyAllowed != nullptr ? oldAssemblyAllowed(t, a, method) : true;
 }
 
-int acAssemblyHash(void *t, void *a) {
+int acAssemblyHash(void *t, void *a, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return 0;
     }
-    return oldAssemblyHash != nullptr ? oldAssemblyHash(t, a) : 0;
+    return oldAssemblyHash != nullptr ? oldAssemblyHash(t, a, method) : 0;
 }
 
-void acObscuredStart(void *t, void *cb) {
+void acObscuredStart(void *t, void *cb, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldObscuredStart != nullptr) {
-        oldObscuredStart(t, cb);
+        oldObscuredStart(t, cb, method);
     }
 }
 
-void acObscuredDetected(void *t) {
+void acObscuredDetected(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldObscuredDetected != nullptr) {
-        oldObscuredDetected(t);
+        oldObscuredDetected(t, method);
     }
 }
 
-void acSpeedStart(void *t, void *cb, float a, unsigned char b, int c) {
+void acSpeedStart(void *t, void *cb, float a, unsigned char b, int c, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldSpeedStart != nullptr) {
-        oldSpeedStart(t, cb, a, b, c);
+        oldSpeedStart(t, cb, a, b, c, method);
     }
 }
 
-void acWallStart(void *t, void *cb, void *pos) {
+void acWallStart(void *t, void *cb, void *pos, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldWallStart != nullptr) {
-        oldWallStart(t, cb, pos);
+        oldWallStart(t, cb, pos, method);
     }
 }
 
-void acWallInit(void *t) {
+void acWallInit(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldWallInit != nullptr) {
-        oldWallInit(t);
+        oldWallInit(t, method);
     }
 }
 
-void acWallDetect(void *t) {
+void acWallDetect(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldWallDetect != nullptr) {
-        oldWallDetect(t);
+        oldWallDetect(t, method);
     }
 }
 
-void acacmSlow(void *t) {
+void acacmSlow(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldacmSlow != nullptr) {
-        oldacmSlow(t);
+        oldacmSlow(t, method);
     }
 }
 
-void acacmMy(void *t) {
+void acacmMy(void *t, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldacmMy != nullptr) {
-        oldacmMy(t);
+        oldacmMy(t, method);
     }
 }
 
-void acacmStatic() {
+void acacmStatic(const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldacmStatic != nullptr) {
-        oldacmStatic();
+        oldacmStatic(method);
     }
 }
 
-void acacmPrepare() {
+void acacmPrepare(const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldacmPrepare != nullptr) {
-        oldacmPrepare();
+        oldacmPrepare(method);
     }
 }
 
-void acBanned(void *t, int reason) {
+void acBanned(void *t, int reason, const MethodInfo *method) {
     if (gAntiCheatBypass.load()) {
         return;
     }
     if (oldBanned != nullptr) {
-        oldBanned(t, reason);
+        oldBanned(t, reason, method);
     }
 }
 
@@ -1059,7 +1139,7 @@ unsigned int acHash(void *buf, int len, unsigned int seed) {
     return oldHash != nullptr ? oldHash(buf, len, seed) : 0;
 }
 
-bool acSkinTrue(void *) {
+bool acSkinTrue(void *, const MethodInfo *) {
     return true;
 }
 

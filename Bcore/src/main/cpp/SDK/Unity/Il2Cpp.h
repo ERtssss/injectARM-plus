@@ -259,6 +259,7 @@ void Il2CppGetStaticFieldValue(const char *image, const char *namespaze, const c
 void Il2CppSetStaticFieldValue(const char *image, const char *namespaze, const char *clazz, const char *name, void *value);
 
 void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char *clazz, const char *name, int argsCount = 0);
+const MethodInfo *Il2CppGetMethodInfo(const char *image, const char *namespaze, const char *clazz, const char *name, int argsCount = 0);
 void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char *clazz, const char *name, char **args, int argsCount);
 
 size_t Il2CppGetFieldOffset(const char *image, const char *namespaze, const char *clazz, const char *name);

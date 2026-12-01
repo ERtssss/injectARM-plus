@@ -234,6 +234,14 @@ void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char
     return *method;
 }
 
+const MethodInfo *Il2CppGetMethodInfo(const char *image, const char *namespaze, const char *clazz, const char *name, int argsCount) {
+    void *klass = Il2CppGetClassType(image, namespaze, clazz);
+    if (!klass || !il2cpp_class_get_method_from_name) {
+        return nullptr;
+    }
+    return (const MethodInfo *)il2cpp_class_get_method_from_name(klass, name, argsCount);
+}
+
 void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char *clazz, const char *name, char **args, int argsCount) {
     void *img = Il2CppGetImageByName(image);
     if (!img) {
