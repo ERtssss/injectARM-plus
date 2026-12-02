@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -341,10 +342,21 @@ void (*oldRpc1)(void *, jstring, void *, void *) = nullptr;
 void (*oldRpc2)(void *, jstring, void *, void *) = nullptr;
 void *gSkinHookOrigin = nullptr;
 bool gDeviceSpoofInstalled = false;
+bool gJniSpoofInstalled = false;
 void (*origSpoofBanned)(void *, int, const MethodInfo *) = nullptr;
 Il2CppString *(*origSpoofMd5Str)(Il2CppString *, const MethodInfo *) = nullptr;
 Il2CppString *(*origSpoofMd5Obj)(void *, bool, const MethodInfo *) = nullptr;
 bool (*origSpoofBarkDogEat)(const MethodInfo *) = nullptr;
+jmethodID gMidGetString = nullptr;
+jmethodID gMidGetDeviceId = nullptr;
+jmethodID gMidGetImei0 = nullptr;
+jmethodID gMidGetImei1 = nullptr;
+jmethodID gMidGetMeid = nullptr;
+jmethodID gMidGetGaid = nullptr;
+using CallObjectVFn = jobject (*)(JNIEnv *, jobject, jmethodID, va_list);
+using CallStaticVFn = jobject (*)(JNIEnv *, jclass, jmethodID, va_list);
+CallObjectVFn gOrigCallObjectV = nullptr;
+CallStaticVFn gOrigCallStaticV = nullptr;
 
 void playerStart(void *instance, const MethodInfo *method);
 void playerUpdate(void *instance, const MethodInfo *method);
@@ -841,6 +853,81 @@ int healthOf(void *player) {
 int maxHealthOf(void *player) {
     int value = valueAtOffset(player, fieldMaxHealthOffset, 100);
     return value > 0 ? value : 100;
+}
+
+const char *weaponNameOf(void *player) {
+    if (player == nullptr) {
+        return "WPN";
+    }
+    void *weapon = *reinterpret_cast<void **>(static_cast<char *>(player) + 0x130);
+    if (weapon == nullptr) {
+        return "WPN";
+    }
+    int id = *reinterpret_cast<int *>(static_cast<char *>(weapon) + 0x220);
+    switch (id) {
+        case 0: return "Colt";
+        case 1: return "AK-47";
+        case 2: return "Revolver";
+        case 3: return "Kriss";
+        case 4: return "D-Eagle";
+        case 5: return "Glock";
+        case 6: return "RPK";
+        case 7: return "L96A1";
+        case 8: return "M4A1";
+        case 9: return "MP-5K";
+        case 10: return "USP45";
+        case 11: return "Barrett";
+        case 12: return "SVD";
+        case 13: return "M249";
+        case 14: return "Mosin";
+        case 15: return "MP-155";
+        case 16: return "Nova";
+        case 17: return "SR-3";
+        case 18: return "Pa";
+        case 19: return "Machado";
+        case 20: return "Mac 10";
+        case 21: return "P90";
+        case 22: return "Pecheneg";
+        case 23: return "Shotgun";
+        case 24: return "Scar";
+        case 25: return "Striker";
+        case 28: return "Negev";
+        case 29: return "SIG";
+        case 30: return "PPSH";
+        case 31: return "Secret RPK";
+        case 32: return "UMP";
+        case 33: return "Tec-9";
+        case 34: return "Knife";
+        case 35: return "AK-74";
+        case 36: return "Hawk";
+        case 37: return "Famas";
+        case 38: return "Spas";
+        case 39: return "Five-Seven";
+        case 40: return "Asval";
+        case 41: return "Bizon";
+        case 42: return "SCAR-20";
+        case 43: return "Candy Cane";
+        case 44: return "VSS";
+        case 45: return "Saiga";
+        case 46: return "G36C";
+        case 47: return "DP-12";
+        case 48: return "Karambit";
+        case 49: return "Borboleta";
+        case 50: return "Kama";
+        case 51: return "Kukri";
+        case 52: return "Ranger";
+        case 53: return "Sparta";
+        case 54: return "Tactic";
+        case 55: return "Tanto";
+        case 56: return "Talisma";
+        case 57: return "Vasp";
+        case 58: return "Groza";
+        case 59: return "Scorpion";
+        case 60: return "Broken Bottle";
+        case 61: return "AK Borisenko";
+        case 62: return "L96A1 Skull";
+        default: return "WPN";
+    }
 }
 
 void *findClosestEnemy(void *from) {
@@ -1434,7 +1521,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
             textY += 9.0f;
         }
         if (gEspWeapon.load()) {
-            drawText(entry.head.x - 12.0f, textY, 1.0f, textColor, "WPN");
+            drawText(entry.head.x - 12.0f, textY, 1.0f, textColor, weaponNameOf(entry.player));
             textY += 9.0f;
         }
         if (gEspDistanceText.load()) {
@@ -1686,9 +1773,93 @@ bool spoofBarkDogEat(const MethodInfo *) {
     return true;
 }
 
+jobject spoofCallStaticV(JNIEnv *env, jclass clazz, jmethodID mid, va_list args) {
+    if (gDeviceSpoof.load() && mid == gMidGetString && env != nullptr) {
+        va_list peek;
+        va_copy(peek, args);
+        va_arg(peek, jobject);
+        jstring key = va_arg(peek, jstring);
+        va_end(peek);
+        if (key != nullptr) {
+            const char *text = env->GetStringUTFChars(key, nullptr);
+            bool isAndroidId = text != nullptr && strcmp(text, "android_id") == 0;
+            if (text != nullptr) {
+                env->ReleaseStringUTFChars(key, text);
+            }
+            if (isAndroidId) {
+                return env->NewStringUTF("0000000000000000");
+            }
+        }
+    }
+    return gOrigCallStaticV != nullptr ? gOrigCallStaticV(env, clazz, mid, args) : nullptr;
+}
+
+jobject spoofCallObjectV(JNIEnv *env, jobject object, jmethodID mid, va_list args) {
+    if (gDeviceSpoof.load() && env != nullptr) {
+        if (mid == gMidGetDeviceId || mid == gMidGetImei0 || mid == gMidGetImei1 || mid == gMidGetMeid) {
+            return env->NewStringUTF("000000000000000");
+        }
+        if (gMidGetGaid != nullptr && mid == gMidGetGaid) {
+            return env->NewStringUTF("00000000-0000-0000-0000-000000000000");
+        }
+    }
+    return gOrigCallObjectV != nullptr ? gOrigCallObjectV(env, object, mid, args) : nullptr;
+}
+
+void installJniSpoofHooks(JNIEnv *env) {
+    if (gJniSpoofInstalled || env == nullptr) {
+        return;
+    }
+    jclass secureClass = env->FindClass("android/provider/Settings$Secure");
+    if (secureClass != nullptr) {
+        gMidGetString = env->GetStaticMethodID(secureClass, "getString",
+                "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;");
+        env->DeleteLocalRef(secureClass);
+    }
+    env->ExceptionClear();
+    jclass telephonyClass = env->FindClass("android/telephony/TelephonyManager");
+    if (telephonyClass != nullptr) {
+        gMidGetDeviceId = env->GetMethodID(telephonyClass, "getDeviceId", "()Ljava/lang/String;");
+        env->ExceptionClear();
+        gMidGetImei0 = env->GetMethodID(telephonyClass, "getImei", "()Ljava/lang/String;");
+        env->ExceptionClear();
+        gMidGetImei1 = env->GetMethodID(telephonyClass, "getImei", "(I)Ljava/lang/String;");
+        env->ExceptionClear();
+        gMidGetMeid = env->GetMethodID(telephonyClass, "getMeid", "()Ljava/lang/String;");
+        env->ExceptionClear();
+        env->DeleteLocalRef(telephonyClass);
+    }
+    jclass gaidClass = env->FindClass("com/google/android/gms/ads/identifier/AdvertisingIdClient$Info");
+    if (gaidClass != nullptr) {
+        gMidGetGaid = env->GetMethodID(gaidClass, "getId", "()Ljava/lang/String;");
+        env->DeleteLocalRef(gaidClass);
+    }
+    env->ExceptionClear();
+    void **table = *reinterpret_cast<void ***>(env);
+    if (table != nullptr) {
+        void *callObjectV = table[35];
+        void *callStaticV = table[115];
+        if (callObjectV != nullptr) {
+            DobbyHook(callObjectV, reinterpret_cast<void *>(spoofCallObjectV),
+                      reinterpret_cast<void **>(&gOrigCallObjectV));
+        }
+        if (callStaticV != nullptr) {
+            DobbyHook(callStaticV, reinterpret_cast<void *>(spoofCallStaticV),
+                      reinterpret_cast<void **>(&gOrigCallStaticV));
+        }
+    }
+    gJniSpoofInstalled = true;
+}
+
 void installDeviceSpoofHooks() {
     if (gDeviceSpoofInstalled || !gFunctionsResolved.load()) {
         return;
+    }
+    if (gVm != nullptr) {
+        JNIEnv *env = nullptr;
+        if (gVm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK && env != nullptr) {
+            installJniSpoofHooks(env);
+        }
     }
     void *md5Str = Il2CppGetMethodOffset(kGameImage, "", "AuxFunc", "GetMD5", 1);
     if (md5Str != nullptr) {
