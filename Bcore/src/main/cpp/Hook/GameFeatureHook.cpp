@@ -6,8 +6,10 @@
 #include "../Utils/FbLog.h"
 
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <pthread.h>
@@ -52,7 +54,33 @@ enum FeatureId {
     FeatureAutoFireAim = 26,
     FeatureKillfeedSpoofer = 27,
     FeatureTeleportPlayer = 28,
-    FeatureCount = 29,
+    FeatureEspDistance = 29,
+    FeatureAimDistance = 30,
+    FeatureAutoFireDelay = 31,
+    FeatureJumpMultiplier = 32,
+    FeatureUndergroundDepth = 33,
+    FeatureAimBone = 34,
+    FeatureEspLine = 35,
+    FeatureEspBox = 36,
+    FeatureSilentAim360 = 37,
+    FeatureSilentAimScreen = 38,
+    FeatureSilentAimLos = 39,
+    FeatureAimFov = 40,
+    FeatureScreenRadius = 41,
+    FeatureEspName = 42,
+    FeatureEspHealth = 43,
+    FeatureEspWeapon = 44,
+    FeatureEspSkeleton = 45,
+    FeatureEspDistanceText = 46,
+    FeatureEspRadar = 47,
+    FeatureRadarRange = 48,
+    FeatureChams = 49,
+    FeatureBlackSky = 50,
+    FeatureDeviceSpoof = 51,
+    FeatureEspArrows = 52,
+    FeatureEspOutline = 53,
+    FeatureLineOrigin = 54,
+    FeatureCount = 55,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -93,6 +121,7 @@ const uint64_t kHookAntiCheat = kHookAcInjectionStart | kHookAcInjectionDetected
         kHookAcSpeedStart | kHookAcWallStart | kHookAcWallInit | kHookAcWallDetect |
         kHookAcAcmSlow | kHookAcAcmMy | kHookAcAcmStatic | kHookAcAcmPrepare | kHookAcBanned;
 const uint64_t kHookSkin = 1ULL << 32;
+const uint64_t kHookCreateShot = 1ULL << 33;
 
 std::atomic<bool> gNoDeath(false);
 std::atomic<bool> gInfiniteAmmo(false);
@@ -123,6 +152,32 @@ std::atomic<float> gWeaponDamageMultiplier(1.0f);
 std::atomic<float> gFlySpeed(0.0f);
 std::atomic<float> gSpinSpeed(5.0f);
 std::atomic<float> gGiantSize(2.0f);
+std::atomic<float> gEspDistance(500.0f);
+std::atomic<float> gAimDistance(500.0f);
+std::atomic<float> gAutoFireDelay(0.1f);
+std::atomic<float> gJumpMultiplier(2.5f);
+std::atomic<float> gUndergroundDepth(30.0f);
+std::atomic<int> gAimBone(0);
+std::atomic<bool> gEspLine(true);
+std::atomic<bool> gEspBox(true);
+std::atomic<bool> gSilentAim360(false);
+std::atomic<bool> gSilentAimScreen(false);
+std::atomic<bool> gSilentAimLos(false);
+std::atomic<float> gAimFov(180.0f);
+std::atomic<float> gScreenRadius(150.0f);
+std::atomic<bool> gEspName(true);
+std::atomic<bool> gEspHealth(true);
+std::atomic<bool> gEspWeapon(true);
+std::atomic<bool> gEspSkeleton(false);
+std::atomic<bool> gEspDistanceText(true);
+std::atomic<bool> gEspRadar(false);
+std::atomic<float> gRadarRange(100.0f);
+std::atomic<bool> gChams(false);
+std::atomic<bool> gBlackSky(false);
+std::atomic<bool> gDeviceSpoof(false);
+std::atomic<bool> gEspArrows(false);
+std::atomic<bool> gEspOutline(false);
+std::atomic<int> gLineOrigin(0);
 
 struct Vec3 {
     float x;
@@ -173,7 +228,13 @@ const MethodInfo *miGlVertex3 = nullptr;
 const MethodInfo *miGlEnd = nullptr;
 const MethodInfo *miSetDetectCollisions = nullptr;
 const MethodInfo *miCreateShot = nullptr;
+const MethodInfo *miGetPlayerName = nullptr;
+const MethodInfo *miLinecast = nullptr;
+const MethodInfo *miSetCameraClearFlags = nullptr;
+const MethodInfo *miSetCameraBackgroundColor = nullptr;
 size_t fieldPlayerControllerOffset = 0xE0;
+size_t fieldHealthOffset = static_cast<size_t>(-1);
+size_t fieldMaxHealthOffset = static_cast<size_t>(-1);
 
 std::atomic<bool> gIl2CppReady(false);
 std::atomic<bool> gFunctionsResolved(false);
@@ -181,6 +242,7 @@ std::atomic<bool> gInstallerStarted(false);
 std::atomic<uint64_t> gPendingHooks(0);
 std::atomic<uint64_t> gInstalledHooks(0);
 std::mutex gHookMutex;
+std::chrono::steady_clock::time_point gLastAutoFire{};
 
 bool (*isLocalPlayer)(void *, const MethodInfo *) = nullptr;
 void (*setObscuredInt)(void *field, int value) = nullptr;
@@ -204,6 +266,10 @@ void (*glVertex3)(float x, float y, float z, const MethodInfo *) = nullptr;
 void (*glEnd)(const MethodInfo *) = nullptr;
 void (*setDetectCollisions)(void *controller, bool value, const MethodInfo *) = nullptr;
 void (*createShot)(void *player, Vec3 origin, Vec3 direction, int numWeapon, const MethodInfo *) = nullptr;
+void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, const MethodInfo *method);
+bool (*linecast)(Vec3 from, Vec3 to, int layerMask, const MethodInfo *) = nullptr;
+void (*setCameraClearFlags)(void *camera, int flags, const MethodInfo *) = nullptr;
+void (*setCameraBackgroundColor)(void *camera, FeatureColor color, const MethodInfo *) = nullptr;
 
 void *addrPlayerStart = nullptr;
 void *addrPlayerUpdate = nullptr;
@@ -234,6 +300,7 @@ void *addrAcmStatic = nullptr;
 void *addrAcmPrepare = nullptr;
 void *addrBanned = nullptr;
 void *addrSkin = nullptr;
+void *addrCreateShotHook = nullptr;
 
 jstring (*oldGetPlayerName)(void *instance, const MethodInfo *) = nullptr;
 void (*oldApplyDamage)(void *instance, void *dm) = nullptr;
@@ -250,6 +317,7 @@ void (*oldFireOnPostRender)(void *camera, const MethodInfo *) = nullptr;
 void (*oldWeaponUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldCCMove)(void *controller, Vec3 motion, const MethodInfo *) = nullptr;
 bool (*oldCCGrounded)(void *controller, const MethodInfo *) = nullptr;
+void (*oldCreateShotHook)(void *player, Vec3 origin, Vec3 direction, int numWeapon, const MethodInfo *) = nullptr;
 
 void (*oldInjectionStart)(void *, void *, const MethodInfo *) = nullptr;
 void (*oldInjectionDetected)(void *, const MethodInfo *) = nullptr;
@@ -272,6 +340,11 @@ unsigned int (*oldHash)(void *, int, unsigned int) = nullptr;
 void (*oldRpc1)(void *, jstring, void *, void *) = nullptr;
 void (*oldRpc2)(void *, jstring, void *, void *) = nullptr;
 void *gSkinHookOrigin = nullptr;
+bool gDeviceSpoofInstalled = false;
+void (*origSpoofBanned)(void *, int, const MethodInfo *) = nullptr;
+Il2CppString *(*origSpoofMd5Str)(Il2CppString *, const MethodInfo *) = nullptr;
+Il2CppString *(*origSpoofMd5Obj)(void *, bool, const MethodInfo *) = nullptr;
+bool (*origSpoofBarkDogEat)(const MethodInfo *) = nullptr;
 
 void playerStart(void *instance, const MethodInfo *method);
 void playerUpdate(void *instance, const MethodInfo *method);
@@ -307,6 +380,11 @@ void acacmPrepare(const MethodInfo *method);
 void acBanned(void *t, int reason, const MethodInfo *method);
 unsigned int acHash(void *buf, int len, unsigned int seed);
 bool acSkinTrue(void *instance, const MethodInfo *method);
+void spoofBanned(void *instance, int reason, const MethodInfo *method);
+Il2CppString *spoofMd5Str(Il2CppString *input, const MethodInfo *method);
+Il2CppString *spoofMd5Obj(void *input, bool javaDot, const MethodInfo *method);
+bool spoofBarkDogEat(const MethodInfo *method);
+void installDeviceSpoofHooks();
 
 struct HookSpec {
     uint64_t bit;
@@ -349,6 +427,7 @@ HookSpec gHookSpecs[] = {
     {kHookAcAcmPrepare, &addrAcmPrepare, reinterpret_cast<void *>(acacmPrepare), reinterpret_cast<void **>(&oldacmPrepare)},
     {kHookAcBanned, &addrBanned, reinterpret_cast<void *>(acBanned), reinterpret_cast<void **>(&oldBanned)},
     {kHookSkin, &addrSkin, reinterpret_cast<void *>(acSkinTrue), reinterpret_cast<void **>(&gSkinHookOrigin)},
+    {kHookCreateShot, &addrCreateShotHook, reinterpret_cast<void *>(createShotHook), reinterpret_cast<void **>(&oldCreateShotHook)},
 };
 
 void *resolveGame(const char *clazz, const char *name, int args) {
@@ -451,6 +530,12 @@ void resolveFunctions() {
     miSetDetectCollisions = resolvePhysicsInfo("CharacterController", "set_detectCollisions", 1);
     createShot = reinterpret_cast<void (*)(void *, Vec3, Vec3, int, const MethodInfo *)>(resolveGame("PlayerScript", "CreateShot", 3));
     miCreateShot = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "CreateShot", 3);
+    linecast = reinterpret_cast<bool (*)(Vec3, Vec3, int, const MethodInfo *)>(resolvePhysics("Physics", "Linecast", 3));
+    miLinecast = resolvePhysicsInfo("Physics", "Linecast", 3);
+    setCameraClearFlags = reinterpret_cast<void (*)(void *, int, const MethodInfo *)>(resolveCore("Camera", "set_clearFlags", 1));
+    miSetCameraClearFlags = resolveCoreInfo("Camera", "set_clearFlags", 1);
+    setCameraBackgroundColor = reinterpret_cast<void (*)(void *, FeatureColor, const MethodInfo *)>(resolveCore("Camera", "set_backgroundColor", 1));
+    miSetCameraBackgroundColor = resolveCoreInfo("Camera", "set_backgroundColor", 1);
     const char *controllerNames[] = {"controller", "_controller", "characterController", "m_Controller", "mController"};
     for (const char *controllerName : controllerNames) {
         size_t resolvedControllerOffset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", controllerName);
@@ -471,6 +556,24 @@ void resolveFunctions() {
     addrCCMove = resolvePhysics("CharacterController", "Move", 1);
     addrCCGrounded = resolvePhysics("CharacterController", "get_isGrounded", 0);
     addrGetPlayerName = resolveGame("PlayerScript", "get_playerName", 0);
+    miGetPlayerName = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "get_playerName", 0);
+    addrCreateShotHook = resolveGame("PlayerScript", "CreateShot", 3);
+    const char *healthNames[] = {"health", "_health", "Health", "m_Health", "currentHealth", "curHealth"};
+    for (const char *healthName : healthNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", healthName);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldHealthOffset = resolved;
+            break;
+        }
+    }
+    const char *maxHealthNames[] = {"maxHealth", "_maxHealth", "MaxHealth", "m_MaxHealth", "maximumHealth"};
+    for (const char *maxHealthName : maxHealthNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", maxHealthName);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldMaxHealthOffset = resolved;
+            break;
+        }
+    }
 
     addrInjectionStart = resolveAc("InjectionDetector", "StartDetectionInternal", 1);
     addrInjectionDetected = resolveAc("InjectionDetector", "OnInjectionDetected", 0);
@@ -546,6 +649,9 @@ void *gameHookThread(void *) {
         FBLOG("assemblies ready %d", attempt);
         resolveFunctions();
         tryInstallHooks();
+        if (gDeviceSpoof.load()) {
+            installDeviceSpoofHooks();
+        }
         if (gFunctionsResolved.load()) {
             FBLOG("functions resolved");
             return nullptr;
@@ -593,6 +699,148 @@ Vec3 entityPosition(void *entity) {
     }
     void *transform = getComponentTransform(entity, miGetComponentTransform);
     return transform != nullptr ? getTransformPosition(transform, miGetTransformPosition) : Vec3{0.0f, 0.0f, 0.0f};
+}
+
+float aimBoneOffset() {
+    switch (gAimBone.load()) {
+        case 1: return 1.2f;
+        case 2: return 0.5f;
+        default: return 1.7f;
+    }
+}
+
+float distanceSq(Vec3 a, Vec3 b) {
+    float dx = a.x - b.x;
+    float dy = a.y - b.y;
+    float dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+float angleDegrees(Vec3 forward, Vec3 target) {
+    float fl = sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
+    float tl = sqrtf(target.x * target.x + target.y * target.y + target.z * target.z);
+    if (fl <= 0.001f || tl <= 0.001f) {
+        return 180.0f;
+    }
+    float dot = (forward.x * target.x + forward.y * target.y + forward.z * target.z) / (fl * tl);
+    if (dot > 1.0f) dot = 1.0f;
+    if (dot < -1.0f) dot = -1.0f;
+    return acosf(dot) * 57.2957795f;
+}
+
+bool hasLineOfSight(Vec3 from, Vec3 to) {
+    if (!gSilentAimLos.load() || linecast == nullptr || miLinecast == nullptr) {
+        return true;
+    }
+    return !linecast(from, to, ~(1 << 2), miLinecast);
+}
+
+const uint8_t kFont[41][5] = {
+    {0x3E, 0x51, 0x49, 0x45, 0x3E}, {0x00, 0x42, 0x7F, 0x40, 0x00},
+    {0x42, 0x61, 0x51, 0x49, 0x46}, {0x21, 0x41, 0x45, 0x4B, 0x31},
+    {0x18, 0x14, 0x12, 0x7F, 0x10}, {0x27, 0x45, 0x45, 0x45, 0x39},
+    {0x3C, 0x4A, 0x49, 0x49, 0x30}, {0x01, 0x71, 0x09, 0x05, 0x03},
+    {0x36, 0x49, 0x49, 0x49, 0x36}, {0x06, 0x49, 0x49, 0x29, 0x1E},
+    {0x7E, 0x11, 0x11, 0x11, 0x7E}, {0x7F, 0x49, 0x49, 0x49, 0x36},
+    {0x3E, 0x41, 0x41, 0x41, 0x22}, {0x7F, 0x41, 0x41, 0x22, 0x1C},
+    {0x7F, 0x49, 0x49, 0x49, 0x41}, {0x7F, 0x09, 0x09, 0x09, 0x01},
+    {0x3E, 0x41, 0x49, 0x49, 0x7A}, {0x7F, 0x08, 0x08, 0x08, 0x7F},
+    {0x00, 0x41, 0x7F, 0x41, 0x00}, {0x20, 0x40, 0x41, 0x3F, 0x01},
+    {0x7F, 0x08, 0x14, 0x22, 0x41}, {0x7F, 0x40, 0x40, 0x40, 0x40},
+    {0x7F, 0x02, 0x0C, 0x02, 0x7F}, {0x7F, 0x04, 0x08, 0x10, 0x7F},
+    {0x3E, 0x41, 0x41, 0x41, 0x3E}, {0x7F, 0x09, 0x09, 0x09, 0x06},
+    {0x3E, 0x41, 0x51, 0x21, 0x5E}, {0x7F, 0x09, 0x19, 0x29, 0x46},
+    {0x46, 0x49, 0x49, 0x49, 0x31}, {0x01, 0x01, 0x7F, 0x01, 0x01},
+    {0x7F, 0x40, 0x40, 0x40, 0x7F}, {0x1F, 0x20, 0x40, 0x20, 0x1F},
+    {0x7F, 0x20, 0x18, 0x20, 0x7F}, {0x63, 0x14, 0x08, 0x14, 0x63},
+    {0x07, 0x08, 0x70, 0x08, 0x07}, {0x61, 0x51, 0x49, 0x45, 0x43},
+    {0x00, 0x00, 0x00, 0x00, 0x00}, {0x00, 0x36, 0x36, 0x00, 0x00},
+    {0x00, 0x60, 0x60, 0x00, 0x00}, {0x08, 0x08, 0x08, 0x08, 0x08},
+    {0x20, 0x10, 0x08, 0x04, 0x02},
+};
+
+int glyphIndex(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'Z') return 10 + c - 'A';
+    if (c >= 'a' && c <= 'z') return 10 + c - 'a';
+    switch (c) {
+        case ':': return 37;
+        case '.': return 38;
+        case '-': return 39;
+        case '/': return 40;
+        default: return 36;
+    }
+}
+
+FeatureColor rainbowColor(float phase) {
+    float r = (sinf(phase) + 1.0f) * 0.5f;
+    float g = (sinf(phase + 2.094395f) + 1.0f) * 0.5f;
+    float b = (sinf(phase + 4.188790f) + 1.0f) * 0.5f;
+    return FeatureColor{r, g, b, 1.0f};
+}
+
+void drawText(float x, float y, float scale, FeatureColor color, const char *text) {
+    if (text == nullptr || glColor == nullptr || glBegin == nullptr || glVertex3 == nullptr ||
+        glEnd == nullptr || miGlColor == nullptr || miGlBegin == nullptr ||
+        miGlVertex3 == nullptr || miGlEnd == nullptr) {
+        return;
+    }
+    glColor(color, miGlColor);
+    glBegin(1, miGlBegin);
+    for (const char *p = text; *p != '\0'; ++p) {
+        const uint8_t *glyph = kFont[glyphIndex(*p)];
+        for (int column = 0; column < 5; ++column) {
+            uint8_t bits = glyph[column];
+            for (int row = 0; row < 7; ++row) {
+                if ((bits & (1u << row)) == 0) {
+                    continue;
+                }
+                float px = x + static_cast<float>(column) * scale;
+                float py = y + static_cast<float>(row) * scale;
+                glVertex3(px, py, 0.0f, miGlVertex3);
+                glVertex3(px + scale * 0.8f, py, 0.0f, miGlVertex3);
+            }
+        }
+        x += scale * 6.0f;
+    }
+    glEnd(miGlEnd);
+}
+
+void lineOriginPoint(int origin, int width, int height, float &x, float &y) {
+    switch (origin) {
+        case 1: x = static_cast<float>(width) * 0.5f; y = static_cast<float>(height) * 0.5f; break;
+        case 2: x = static_cast<float>(width) * 0.5f; y = static_cast<float>(height); break;
+        case 3: x = 0.0f; y = static_cast<float>(height) * 0.5f; break;
+        case 4: x = static_cast<float>(width); y = static_cast<float>(height) * 0.5f; break;
+        default: x = static_cast<float>(width) * 0.5f; y = 0.0f; break;
+    }
+}
+
+const char *nameOfPlayer(void *player) {
+    if (player == nullptr || addrGetPlayerName == nullptr || miGetPlayerName == nullptr) {
+        return "ENEMY";
+    }
+    using GetNameFn = Il2CppString *(*)(void *, const MethodInfo *);
+    GetNameFn getName = reinterpret_cast<GetNameFn>(addrGetPlayerName);
+    Il2CppString *name = getName(player, miGetPlayerName);
+    const char *text = name != nullptr ? name->CString() : nullptr;
+    return text != nullptr && text[0] != '\0' ? text : "ENEMY";
+}
+
+int valueAtOffset(void *player, size_t offset, int fallback) {
+    if (player == nullptr || offset == static_cast<size_t>(-1)) {
+        return fallback;
+    }
+    return *reinterpret_cast<int *>(static_cast<char *>(player) + offset);
+}
+
+int healthOf(void *player) {
+    return valueAtOffset(player, fieldHealthOffset, 100);
+}
+
+int maxHealthOf(void *player) {
+    int value = valueAtOffset(player, fieldMaxHealthOffset, 100);
+    return value > 0 ? value : 100;
 }
 
 void *findClosestEnemy(void *from) {
@@ -678,7 +926,7 @@ void applyUnderground() {
         if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
             setDetectCollisions(gLocalCharacterController, false, miSetDetectCollisions);
         }
-        position.y = -30.0f;
+        position.y = -gUndergroundDepth.load();
         setTransformPosition(transform, position, miSetTransformPosition);
     } else if (gWasUnderground) {
         if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
@@ -697,7 +945,7 @@ void shootAt(void *player, void *target) {
     Vec3 origin = entityPosition(player);
     Vec3 targetPos = entityPosition(target);
     origin.y += 1.6f;
-    targetPos.y += 1.7f;
+    targetPos.y += aimBoneOffset();
     Vec3 direction{targetPos.x - origin.x, targetPos.y - origin.y, targetPos.z - origin.z};
     float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
     if (length <= 0.001f) {
@@ -707,6 +955,72 @@ void shootAt(void *player, void *target) {
     direction.y /= length;
     direction.z /= length;
     createShot(player, origin, direction, 0, miCreateShot);
+}
+
+void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, const MethodInfo *method) {
+    if (oldCreateShotHook == nullptr) {
+        return;
+    }
+    if (isLocal(player) && (gSilentAim360.load() || gSilentAimScreen.load()) &&
+        getMainCamera != nullptr && miGetMainCamera != nullptr && worldToScreenPoint != nullptr &&
+        miWorldToScreenPoint != nullptr && getScreenWidth != nullptr && miGetScreenWidth != nullptr &&
+        getScreenHeight != nullptr && miGetScreenHeight != nullptr) {
+        void *camera = getMainCamera(miGetMainCamera);
+        if (camera != nullptr) {
+            Vec3 cameraPosition = entityPosition(camera);
+            void *target = nullptr;
+            Vec3 bestDirection = direction;
+            float bestScore = 0.0f;
+            float maxDistance = gAimDistance.load();
+            int width = getScreenWidth(miGetScreenWidth);
+            int height = getScreenHeight(miGetScreenHeight);
+            float screenRadius = gScreenRadius.load();
+            float fovHalf = gAimFov.load() * 0.5f;
+            for (void *candidate : gPlayerList) {
+                if (!isEnemy(candidate)) {
+                    continue;
+                }
+                Vec3 position = entityPosition(candidate);
+                position.y += aimBoneOffset();
+                Vec3 toOrigin{position.x - origin.x, position.y - origin.y, position.z - origin.z};
+                float distSq = toOrigin.x * toOrigin.x + toOrigin.y * toOrigin.y + toOrigin.z * toOrigin.z;
+                if (distSq > maxDistance * maxDistance) {
+                    continue;
+                }
+                Vec3 toCamera{position.x - cameraPosition.x, position.y - cameraPosition.y, position.z - cameraPosition.z};
+                float angle = angleDegrees(direction, toCamera);
+                if (gSilentAim360.load() && angle > fovHalf) {
+                    continue;
+                }
+                if (gSilentAimScreen.load()) {
+                    Vec3 screen = worldToScreenPoint(camera, position, miWorldToScreenPoint);
+                    float cx = static_cast<float>(width) * 0.5f;
+                    float cy = static_cast<float>(height) * 0.5f;
+                    float dx = screen.x - cx;
+                    float dy = screen.y - cy;
+                    if (screen.z <= 0.0f || dx * dx + dy * dy > screenRadius * screenRadius) {
+                        continue;
+                    }
+                }
+                if (!hasLineOfSight(origin, position)) {
+                    continue;
+                }
+                float score = distSq + angle * 2.0f;
+                if (target == nullptr || score < bestScore) {
+                    target = candidate;
+                    bestScore = score;
+                    float length = sqrtf(distSq);
+                    if (length > 0.001f) {
+                        bestDirection = Vec3{toOrigin.x / length, toOrigin.y / length, toOrigin.z / length};
+                    }
+                }
+            }
+            if (target != nullptr) {
+                direction = bestDirection;
+            }
+        }
+    }
+    oldCreateShotHook(player, origin, direction, numWeapon, method);
 }
 
 jstring getPlayerName(void *instance, const MethodInfo *method) {
@@ -778,6 +1092,17 @@ void localUpdate(void *instance, const MethodInfo *method) {
             ? *reinterpret_cast<void **>(static_cast<char *>(instance) + fieldPlayerControllerOffset)
             : nullptr;
     registerPlayer(instance);
+    if (gBlackSky.load() && getMainCamera != nullptr && miGetMainCamera != nullptr) {
+        void *camera = getMainCamera(miGetMainCamera);
+        if (camera != nullptr) {
+            if (setCameraClearFlags != nullptr && miSetCameraClearFlags != nullptr) {
+                setCameraClearFlags(camera, 2, miSetCameraClearFlags);
+            }
+            if (setCameraBackgroundColor != nullptr && miSetCameraBackgroundColor != nullptr) {
+                setCameraBackgroundColor(camera, FeatureColor{0.0f, 0.0f, 0.0f, 1.0f}, miSetCameraBackgroundColor);
+            }
+        }
+    }
     if (gNoFallDamage.load()) {
         *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xB8) = 0.0f;
         *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xBC) = 0.0f;
@@ -791,6 +1116,15 @@ void localUpdate(void *instance, const MethodInfo *method) {
     if (gTeleKill.load() || gAutoFireAim.load() || gTeleportPlayer.load()) {
         void *target = findClosestEnemy(instance);
         if (target != nullptr) {
+            bool autoFireInRange = true;
+            if (gAutoFireAim.load() && !gTeleKill.load()) {
+                Vec3 local = entityPosition(instance);
+                Vec3 enemy = entityPosition(target);
+                float dx = enemy.x - local.x;
+                float dy = enemy.y - local.y;
+                float dz = enemy.z - local.z;
+                autoFireInRange = dx * dx + dy * dy + dz * dz <= gAimDistance.load() * gAimDistance.load();
+            }
             if (gTeleKill.load() || gTeleportPlayer.load()) {
                 void *transform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(instance, miGetComponentTransform) : nullptr;
                 void *targetTransform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(target, miGetComponentTransform) : nullptr;
@@ -799,7 +1133,16 @@ void localUpdate(void *instance, const MethodInfo *method) {
                     setTransformPosition(transform, getTransformPosition(targetTransform, miGetTransformPosition), miSetTransformPosition);
                 }
             }
-            if (!gTeleportPlayer.load() || gTeleKill.load()) {
+            bool shouldShoot = gTeleKill.load();
+            if (gAutoFireAim.load() && autoFireInRange) {
+                auto now = std::chrono::steady_clock::now();
+                float elapsed = std::chrono::duration_cast<std::chrono::duration<float>>(now - gLastAutoFire).count();
+                if (elapsed >= gAutoFireDelay.load()) {
+                    shouldShoot = true;
+                    gLastAutoFire = now;
+                }
+            }
+            if (shouldShoot && (!gTeleportPlayer.load() || gTeleKill.load())) {
                 shootAt(instance, target);
             }
         }
@@ -837,10 +1180,10 @@ void playerUpdate(void *instance, const MethodInfo *method) {
     }
     Vec3 targetPosition = entityPosition(target);
     Vec3 direction{targetPosition.x - cameraPosition.x,
-                   targetPosition.y + 1.7f - cameraPosition.y,
+                   targetPosition.y + aimBoneOffset() - cameraPosition.y,
                    targetPosition.z - cameraPosition.z};
     float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-    if (length <= 0.001f) {
+    if (length <= 0.001f || length > gAimDistance.load()) {
         return;
     }
     direction.x /= length;
@@ -886,35 +1229,220 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     }
     int width = getScreenWidth != nullptr && miGetScreenWidth != nullptr ? getScreenWidth(miGetScreenWidth) : 0;
     int height = getScreenHeight != nullptr && miGetScreenHeight != nullptr ? getScreenHeight(miGetScreenHeight) : 0;
-    if (width <= 0 || height <= 0) {
+    bool drawAnything = gEspLine.load() || gEspBox.load() || gEspName.load() || gEspHealth.load() ||
+            gEspWeapon.load() || gEspSkeleton.load() || gEspDistanceText.load() || gEspRadar.load() ||
+            gEspArrows.load() || gEspOutline.load() || gChams.load();
+    if (width <= 0 || height <= 0 || !drawAnything) {
         return;
     }
-    glPushMatrix(miGlPushMatrix);
-    glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), miGlLoadPixelMatrix);
-    glColor(FeatureColor{0.0f, 1.0f, 1.0f, 1.0f}, miGlColor);
-    glBegin(1, miGlBegin);
+
+    struct EspEntry {
+        void *player;
+        Vec3 world;
+        Vec3 feet;
+        Vec3 head;
+        float distance;
+        bool visible;
+    };
+    std::vector<EspEntry> entries;
+    bool hasLocalPosition = gLocalPlayer != nullptr;
+    Vec3 localPosition = hasLocalPosition ? entityPosition(gLocalPlayer) : Vec3{0.0f, 0.0f, 0.0f};
+    float maxDistanceSq = gEspDistance.load() * gEspDistance.load();
     for (void *player : gPlayerList) {
         if (!isEnemy(player)) {
             continue;
         }
         Vec3 position = entityPosition(player);
+        float distance = 0.0f;
+        if (hasLocalPosition) {
+            float squared = distanceSq(position, localPosition);
+            if (squared > maxDistanceSq) {
+                continue;
+            }
+            distance = sqrtf(squared);
+        }
         Vec3 feet = worldToScreenPoint(camera, position, miWorldToScreenPoint);
-        Vec3 head = worldToScreenPoint(camera, Vec3{position.x, position.y + 1.7f, position.z}, miWorldToScreenPoint);
-        if (feet.z <= 0.0f || head.z <= 0.0f) {
+        Vec3 head = worldToScreenPoint(camera, Vec3{position.x, position.y + aimBoneOffset(), position.z}, miWorldToScreenPoint);
+        entries.push_back(EspEntry{player, position, feet, head, distance, feet.z > 0.0f && head.z > 0.0f});
+    }
+
+    glPushMatrix(miGlPushMatrix);
+    glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), miGlLoadPixelMatrix);
+    float phase = std::chrono::duration_cast<std::chrono::duration<float>>(
+            std::chrono::steady_clock::now().time_since_epoch()).count() * 2.0f;
+    FeatureColor baseColor = gChams.load() ? rainbowColor(phase) : FeatureColor{0.0f, 1.0f, 1.0f, 1.0f};
+    glColor(baseColor, miGlColor);
+    glBegin(1, miGlBegin);
+    float originX = 0.0f;
+    float originY = 0.0f;
+    lineOriginPoint(gLineOrigin.load(), width, height, originX, originY);
+    for (const EspEntry &entry : entries) {
+        FeatureColor color = gChams.load() ? rainbowColor(phase + entry.distance * 0.05f) : baseColor;
+        glColor(color, miGlColor);
+        if (gEspLine.load()) {
+            glVertex3(originX, originY, 0.0f, miGlVertex3);
+            glVertex3(entry.head.x, entry.head.y, 0.0f, miGlVertex3);
+        }
+        if (!entry.visible) {
+            if (gEspArrows.load()) {
+                float dx = entry.feet.x - static_cast<float>(width) * 0.5f;
+                float dy = entry.feet.y - static_cast<float>(height) * 0.5f;
+                float length = sqrtf(dx * dx + dy * dy);
+                if (length <= 0.001f) {
+                    dx = entry.world.x - localPosition.x;
+                    dy = entry.world.z - localPosition.z;
+                    length = sqrtf(dx * dx + dy * dy);
+                }
+                if (length > 0.001f) {
+                    dx /= length;
+                    dy /= length;
+                    float ax = static_cast<float>(width) * 0.5f + dx * static_cast<float>(width) * 0.42f;
+                    float ay = static_cast<float>(height) * 0.5f + dy * static_cast<float>(height) * 0.42f;
+                    float px = -dy * 8.0f;
+                    float py = dx * 8.0f;
+                    glVertex3(ax + dx * 12.0f, ay + dy * 12.0f, 0.0f, miGlVertex3);
+                    glVertex3(ax + px, ay + py, 0.0f, miGlVertex3);
+                    glVertex3(ax + dx * 12.0f, ay + dy * 12.0f, 0.0f, miGlVertex3);
+                    glVertex3(ax - px, ay - py, 0.0f, miGlVertex3);
+                }
+            }
             continue;
         }
-        float halfWidth = (head.y - feet.y) * 0.18f;
+        float boxHeight = entry.head.y - entry.feet.y;
+        float halfWidth = boxHeight * 0.18f;
         if (halfWidth < 4.0f) {
             halfWidth = 4.0f;
         }
-        glVertex3(feet.x - halfWidth, feet.y, 0.0f, miGlVertex3);
-        glVertex3(feet.x - halfWidth, head.y, 0.0f, miGlVertex3);
-        glVertex3(feet.x + halfWidth, feet.y, 0.0f, miGlVertex3);
-        glVertex3(feet.x + halfWidth, head.y, 0.0f, miGlVertex3);
-        glVertex3(feet.x - halfWidth, head.y, 0.0f, miGlVertex3);
-        glVertex3(feet.x + halfWidth, feet.y, 0.0f, miGlVertex3);
+        if (halfWidth > 60.0f) {
+            halfWidth = 60.0f;
+        }
+        float left = entry.feet.x - halfWidth;
+        float right = entry.feet.x + halfWidth;
+        if (gEspBox.load()) {
+            glVertex3(left, entry.feet.y, 0.0f, miGlVertex3);
+            glVertex3(left, entry.head.y, 0.0f, miGlVertex3);
+            glVertex3(right, entry.feet.y, 0.0f, miGlVertex3);
+            glVertex3(right, entry.head.y, 0.0f, miGlVertex3);
+            glVertex3(left, entry.head.y, 0.0f, miGlVertex3);
+            glVertex3(right, entry.head.y, 0.0f, miGlVertex3);
+            glVertex3(left, entry.feet.y, 0.0f, miGlVertex3);
+            glVertex3(right, entry.feet.y, 0.0f, miGlVertex3);
+        }
+        if (gEspOutline.load()) {
+            glVertex3(left - 2.0f, entry.feet.y - 2.0f, 0.0f, miGlVertex3);
+            glVertex3(left - 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
+            glVertex3(right + 2.0f, entry.feet.y - 2.0f, 0.0f, miGlVertex3);
+            glVertex3(right + 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
+            glVertex3(left - 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
+            glVertex3(right + 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
+        }
+        if (gEspSkeleton.load() && boxHeight > 8.0f) {
+            float chestY = entry.feet.y + boxHeight * 0.66f;
+            float pelvisY = entry.feet.y + boxHeight * 0.45f;
+            float shoulder = halfWidth * 0.8f;
+            glVertex3(entry.feet.x, entry.head.y, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x, chestY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x, chestY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x, pelvisY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x, pelvisY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x, entry.feet.y, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x - shoulder, chestY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x + shoulder, chestY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x - shoulder, chestY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x - halfWidth * 0.6f, pelvisY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x + shoulder, chestY, 0.0f, miGlVertex3);
+            glVertex3(entry.feet.x + halfWidth * 0.6f, pelvisY, 0.0f, miGlVertex3);
+        }
+        if (gEspHealth.load()) {
+            int health = healthOf(entry.player);
+            int maxHealth = maxHealthOf(entry.player);
+            float ratio = maxHealth > 0 ? static_cast<float>(health) / static_cast<float>(maxHealth) : 0.0f;
+            if (ratio < 0.0f) ratio = 0.0f;
+            if (ratio > 1.0f) ratio = 1.0f;
+            float barX = left - 5.0f;
+            float barTop = entry.head.y;
+            float barBottom = entry.feet.y;
+            glColor(FeatureColor{0.2f, 0.2f, 0.2f, 1.0f}, miGlColor);
+            glVertex3(barX, barBottom, 0.0f, miGlVertex3);
+            glVertex3(barX - 3.0f, barBottom, 0.0f, miGlVertex3);
+            glVertex3(barX, barTop, 0.0f, miGlVertex3);
+            glVertex3(barX - 3.0f, barTop, 0.0f, miGlVertex3);
+            glVertex3(barX, barTop, 0.0f, miGlVertex3);
+            glVertex3(barX - 3.0f, barTop, 0.0f, miGlVertex3);
+            glVertex3(barX, barBottom, 0.0f, miGlVertex3);
+            glVertex3(barX - 3.0f, barBottom, 0.0f, miGlVertex3);
+            glColor(FeatureColor{1.0f - ratio, ratio, 0.15f, 1.0f}, miGlColor);
+            float fillY = barBottom + (barTop - barBottom) * ratio;
+            glVertex3(barX, barBottom, 0.0f, miGlVertex3);
+            glVertex3(barX - 3.0f, barBottom, 0.0f, miGlVertex3);
+            glVertex3(barX, fillY, 0.0f, miGlVertex3);
+            glVertex3(barX - 3.0f, fillY, 0.0f, miGlVertex3);
+            glColor(color, miGlColor);
+        }
+    }
+    if (gEspRadar.load()) {
+        float radarX = 90.0f;
+        float radarY = 90.0f;
+        float radarRadius = 70.0f;
+        glColor(FeatureColor{0.0f, 1.0f, 1.0f, 1.0f}, miGlColor);
+        for (int i = 0; i < 24; ++i) {
+            float a1 = static_cast<float>(i) * 0.261799f;
+            float a2 = static_cast<float>(i + 1) * 0.261799f;
+            glVertex3(radarX + cosf(a1) * radarRadius, radarY + sinf(a1) * radarRadius, 0.0f, miGlVertex3);
+            glVertex3(radarX + cosf(a2) * radarRadius, radarY + sinf(a2) * radarRadius, 0.0f, miGlVertex3);
+        }
+        glVertex3(radarX - radarRadius, radarY, 0.0f, miGlVertex3);
+        glVertex3(radarX + radarRadius, radarY, 0.0f, miGlVertex3);
+        glVertex3(radarX, radarY - radarRadius, 0.0f, miGlVertex3);
+        glVertex3(radarX, radarY + radarRadius, 0.0f, miGlVertex3);
+        float range = gRadarRange.load();
+        if (range <= 0.0f) range = 100.0f;
+        for (const EspEntry &entry : entries) {
+            float dx = entry.world.x - localPosition.x;
+            float dz = entry.world.z - localPosition.z;
+            float dotX = radarX + dx / range * radarRadius;
+            float dotY = radarY + dz / range * radarRadius;
+            if (dx * dx + dz * dz > range * range) {
+                continue;
+            }
+            glColor(FeatureColor{1.0f, 0.2f, 0.2f, 1.0f}, miGlColor);
+            glVertex3(dotX - 3.0f, dotY, 0.0f, miGlVertex3);
+            glVertex3(dotX + 3.0f, dotY, 0.0f, miGlVertex3);
+            glVertex3(dotX, dotY - 3.0f, 0.0f, miGlVertex3);
+            glVertex3(dotX, dotY + 3.0f, 0.0f, miGlVertex3);
+        }
     }
     glEnd(miGlEnd);
+
+    for (const EspEntry &entry : entries) {
+        if (!entry.visible) {
+            continue;
+        }
+        FeatureColor textColor = gChams.load() ? rainbowColor(phase + entry.distance * 0.05f) : FeatureColor{0.9f, 0.95f, 1.0f, 1.0f};
+        float textHalf = (entry.head.y - entry.feet.y) * 0.18f;
+        if (textHalf < 4.0f) textHalf = 4.0f;
+        if (textHalf > 60.0f) textHalf = 60.0f;
+        float textY = entry.head.y + 6.0f;
+        if (gEspName.load()) {
+            drawText(entry.head.x - textHalf, textY, 1.0f, textColor, nameOfPlayer(entry.player));
+            textY += 9.0f;
+        }
+        if (gEspHealth.load()) {
+            char healthText[32];
+            snprintf(healthText, sizeof(healthText), "%d/%d", healthOf(entry.player), maxHealthOf(entry.player));
+            drawText(entry.head.x - 12.0f, textY, 1.0f, textColor, healthText);
+            textY += 9.0f;
+        }
+        if (gEspWeapon.load()) {
+            drawText(entry.head.x - 12.0f, textY, 1.0f, textColor, "WPN");
+            textY += 9.0f;
+        }
+        if (gEspDistanceText.load()) {
+            char distanceText[32];
+            snprintf(distanceText, sizeof(distanceText), "%dM", static_cast<int>(entry.distance));
+            drawText(entry.feet.x - 12.0f, entry.feet.y - 12.0f, 1.0f, textColor, distanceText);
+        }
+    }
     glPopMatrix(miGlPopMatrix);
 }
 
@@ -964,7 +1492,7 @@ void ccMove(void *controller, Vec3 motion, const MethodInfo *method) {
             motion.z *= multiplier;
         }
         if (gSuperJump.load() && motion.y > 0.0f) {
-            motion.y *= 2.5f;
+            motion.y *= gJumpMultiplier.load();
         }
         if (gFlyHack.load()) {
             motion.y = gFlySpeed.load();
@@ -1143,6 +1671,40 @@ bool acSkinTrue(void *, const MethodInfo *) {
     return true;
 }
 
+void spoofBanned(void *, int, const MethodInfo *) {
+}
+
+Il2CppString *spoofMd5Str(Il2CppString *, const MethodInfo *) {
+    return Il2CppString::Create("a1b2c3d4e5f60718293a4b5c6d7e8f90");
+}
+
+Il2CppString *spoofMd5Obj(void *, bool, const MethodInfo *) {
+    return Il2CppString::Create("a1b2c3d4e5f60718293a4b5c6d7e8f90");
+}
+
+bool spoofBarkDogEat(const MethodInfo *) {
+    return true;
+}
+
+void installDeviceSpoofHooks() {
+    if (gDeviceSpoofInstalled || !gFunctionsResolved.load()) {
+        return;
+    }
+    void *md5Str = Il2CppGetMethodOffset(kGameImage, "", "AuxFunc", "GetMD5", 1);
+    if (md5Str != nullptr) {
+        DobbyHook(md5Str, reinterpret_cast<void *>(spoofMd5Str), reinterpret_cast<void **>(&origSpoofMd5Str));
+    }
+    void *md5Obj = Il2CppGetMethodOffset(kGameImage, "", "AuxFunc", "GetMD5", 2);
+    if (md5Obj != nullptr) {
+        DobbyHook(md5Obj, reinterpret_cast<void *>(spoofMd5Obj), reinterpret_cast<void **>(&origSpoofMd5Obj));
+    }
+    void *barkDog = Il2CppGetMethodOffset(kGameImage, "com.nbsh", "BarkDog", "Eat", 0);
+    if (barkDog != nullptr) {
+        DobbyHook(barkDog, reinterpret_cast<void *>(spoofBarkDogEat), reinterpret_cast<void **>(&origSpoofBarkDogEat));
+    }
+    gDeviceSpoofInstalled = true;
+}
+
 }  // namespace
 
 namespace injectarmplus {
@@ -1277,6 +1839,92 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gTeleportPlayer.store(enabled);
             if (enabled) requestHooks(kHookLocalUpdate);
             break;
+        case FeatureEspDistance:
+            gEspDistance.store(value > 0 ? static_cast<float>(value) : 500.0f);
+            if (enabled) requestHooks(kHookFire);
+            break;
+        case FeatureAimDistance:
+            gAimDistance.store(value > 0 ? static_cast<float>(value) : 500.0f);
+            break;
+        case FeatureAutoFireDelay:
+            gAutoFireDelay.store(value > 0 ? static_cast<float>(value) / 100.0f : 0.1f);
+            break;
+        case FeatureJumpMultiplier:
+            gJumpMultiplier.store(value > 0 ? static_cast<float>(value) : 2.5f);
+            if (enabled) requestHooks(kHookMove);
+            break;
+        case FeatureUndergroundDepth:
+            gUndergroundDepth.store(value > 0 ? static_cast<float>(value) : 30.0f);
+            if (enabled) requestHooks(kHookPlayerUpdate);
+            break;
+        case FeatureAimBone:
+            gAimBone.store(value);
+            break;
+        case FeatureEspLine:
+            gEspLine.store(enabled);
+            if (enabled) requestHooks(kHookFire);
+            break;
+        case FeatureEspBox:
+            gEspBox.store(enabled);
+            if (enabled) requestHooks(kHookFire);
+            break;
+        case FeatureSilentAim360:
+            gSilentAim360.store(enabled);
+            if (enabled) requestHooks(kHookCreateShot);
+            break;
+        case FeatureSilentAimScreen:
+            gSilentAimScreen.store(enabled);
+            if (enabled) requestHooks(kHookCreateShot);
+            break;
+        case FeatureSilentAimLos:
+            gSilentAimLos.store(enabled);
+            break;
+        case FeatureAimFov:
+            gAimFov.store(value > 0 ? static_cast<float>(value) : 180.0f);
+            break;
+        case FeatureScreenRadius:
+            gScreenRadius.store(value > 0 ? static_cast<float>(value) : 150.0f);
+            break;
+        case FeatureEspName:
+        case FeatureEspHealth:
+        case FeatureEspWeapon:
+        case FeatureEspSkeleton:
+        case FeatureEspDistanceText:
+        case FeatureEspRadar:
+        case FeatureEspArrows:
+        case FeatureEspOutline:
+        case FeatureLineOrigin:
+            switch (feature) {
+                case FeatureEspName: gEspName.store(enabled); break;
+                case FeatureEspHealth: gEspHealth.store(enabled); break;
+                case FeatureEspWeapon: gEspWeapon.store(enabled); break;
+                case FeatureEspSkeleton: gEspSkeleton.store(enabled); break;
+                case FeatureEspDistanceText: gEspDistanceText.store(enabled); break;
+                case FeatureEspRadar: gEspRadar.store(enabled); break;
+                case FeatureEspArrows: gEspArrows.store(enabled); break;
+                case FeatureEspOutline: gEspOutline.store(enabled); break;
+                case FeatureLineOrigin: gLineOrigin.store(value); break;
+                default: break;
+            }
+            requestHooks(kHookFire);
+            break;
+        case FeatureRadarRange:
+            gRadarRange.store(value > 0 ? static_cast<float>(value) : 100.0f);
+            break;
+        case FeatureChams:
+            gChams.store(enabled);
+            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot);
+            break;
+        case FeatureBlackSky:
+            gBlackSky.store(enabled);
+            if (enabled) requestHooks(kHookLocalUpdate);
+            break;
+        case FeatureDeviceSpoof:
+            gDeviceSpoof.store(enabled);
+            if (enabled && gFunctionsResolved.load()) {
+                installDeviceSpoofHooks();
+            }
+            break;
     }
 }
 
@@ -1305,6 +1953,22 @@ bool getFeatureBool(int feature) {
         case FeatureAutoFireAim: return gAutoFireAim.load();
         case FeatureKillfeedSpoofer: return gKillfeedSpoofer.load();
         case FeatureTeleportPlayer: return gTeleportPlayer.load();
+        case FeatureEspLine: return gEspLine.load();
+        case FeatureEspBox: return gEspBox.load();
+        case FeatureSilentAim360: return gSilentAim360.load();
+        case FeatureSilentAimScreen: return gSilentAimScreen.load();
+        case FeatureSilentAimLos: return gSilentAimLos.load();
+        case FeatureEspName: return gEspName.load();
+        case FeatureEspHealth: return gEspHealth.load();
+        case FeatureEspWeapon: return gEspWeapon.load();
+        case FeatureEspSkeleton: return gEspSkeleton.load();
+        case FeatureEspDistanceText: return gEspDistanceText.load();
+        case FeatureEspRadar: return gEspRadar.load();
+        case FeatureChams: return gChams.load();
+        case FeatureBlackSky: return gBlackSky.load();
+        case FeatureDeviceSpoof: return gDeviceSpoof.load();
+        case FeatureEspArrows: return gEspArrows.load();
+        case FeatureEspOutline: return gEspOutline.load();
         default: return false;
     }
 }

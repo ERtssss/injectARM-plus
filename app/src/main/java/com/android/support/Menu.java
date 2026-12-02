@@ -112,15 +112,17 @@ public class Menu {
     RelativeLayout mCollapsed, mRootContainer;
     LinearLayout mExpanded, mods, mCollapse;
     LinearLayout sideNav, contentColumn;
-    LinearLayout[] categoryViews = new LinearLayout[4];
-    TextView[] navButtons = new TextView[4];
+    LinearLayout[] categoryViews = new LinearLayout[6];
+    TextView[] navButtons = new TextView[6];
     String[] allFeatures;
-    final String[] CATEGORIES = {CodeGuard.y(new int[]{0x0023,0x004f,0x004d,0x0042,0x0041,0x0054}), CodeGuard.y(new int[]{0x002d,0x004f,0x0056,0x0045,0x004d,0x0045,0x004e,0x0054}), CodeGuard.y(new int[]{0x0036,0x0049,0x0053,0x0055,0x0041,0x004c}), CodeGuard.y(new int[]{0x0030,0x004c,0x0041,0x0059,0x0045,0x0052})};
+    final String[] CATEGORIES = {"ESP", "AIMBOT", "GAME", "MISC", "ANTICHEAT", "PLAYER"};
     final int[][] CATEGORY_INDEXES = {
-            {0, 1, 2, 3, 4, 8, 9, 11, 12, 13, 24, 26, 27},
-            {5, 6, 7, 14, 15, 16, 17, 25, 28},
-            {10, 18, 19, 20, 21},
-            {22, 23}
+            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54},
+            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 2, 3, 12, 13, 4, 1, 9, 8},
+            {7, 32, 6, 15, 17, 16, 5, 18, 19, 25, 33, 20, 21, 28, 24, 0, 14},
+            {27, 50, 51},
+            {22},
+            {23}
     };
     int activeCategory = 0;
     LinearLayout.LayoutParams scrlLLExpanded, scrlLL;
