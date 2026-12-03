@@ -230,12 +230,16 @@ const MethodInfo *miGlEnd = nullptr;
 const MethodInfo *miSetDetectCollisions = nullptr;
 const MethodInfo *miCreateShot = nullptr;
 const MethodInfo *miGetPlayerName = nullptr;
+const MethodInfo *miGetMaxHealth = nullptr;
 const MethodInfo *miLinecast = nullptr;
 const MethodInfo *miSetCameraClearFlags = nullptr;
 const MethodInfo *miSetCameraBackgroundColor = nullptr;
 size_t fieldPlayerControllerOffset = 0xE0;
 size_t fieldHealthOffset = static_cast<size_t>(-1);
 size_t fieldMaxHealthOffset = static_cast<size_t>(-1);
+size_t fieldPawnDeadOffset = 0x41;
+size_t fieldNextRespawnOffset = 0x5F8;
+size_t fieldTeamOffset = 0x2A8;
 
 std::atomic<bool> gIl2CppReady(false);
 std::atomic<bool> gFunctionsResolved(false);
@@ -302,12 +306,17 @@ void *addrAcmPrepare = nullptr;
 void *addrBanned = nullptr;
 void *addrSkin = nullptr;
 void *addrCreateShotHook = nullptr;
+void *addrApplyDamage = nullptr;
+void *addrDie = nullptr;
+void *addrGetNewSpeed = nullptr;
+void *addrDamageMul = nullptr;
 
 Il2CppString *(*oldGetPlayerName)(void *instance, const MethodInfo *) = nullptr;
-void (*oldApplyDamage)(void *instance, void *dm) = nullptr;
-void (*oldDie)(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage) = nullptr;
-float (*oldGetNewSpeed)(void *instance, float speed) = nullptr;
-float (*oldGetDamageMul)(void *instance) = nullptr;
+int (*getPlayerMaxHealth)(void *instance, const MethodInfo *) = nullptr;
+void (*oldApplyDamage)(void *instance, void *dm, const MethodInfo *) = nullptr;
+void (*oldDie)(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage, const MethodInfo *) = nullptr;
+float (*oldGetNewSpeed)(void *instance, float speed, const MethodInfo *) = nullptr;
+float (*oldGetDamageMul)(void *instance, const MethodInfo *) = nullptr;
 void (*oldPlayerStart)(void *instance, const MethodInfo *) = nullptr;
 void (*oldLocalUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldPlayerUpdate)(void *instance, const MethodInfo *) = nullptr;
@@ -340,7 +349,7 @@ void (*oldBanned)(void *, int, const MethodInfo *) = nullptr;
 unsigned int (*oldHash)(void *, int, unsigned int) = nullptr;
 void (*oldRpc1)(void *, jstring, void *, void *) = nullptr;
 void (*oldRpc2)(void *, jstring, void *, void *) = nullptr;
-void *gSkinHookOrigin = nullptr;
+bool (*oldSkinHasItem)(void *instance, const MethodInfo *) = nullptr;
 bool gDeviceSpoofInstalled = false;
 bool gJniSpoofInstalled = false;
 void (*origSpoofBanned)(void *, int, const MethodInfo *) = nullptr;
@@ -368,10 +377,10 @@ void botUpdate(void *instance, const MethodInfo *method);
 void fireOnPostRender(void *camera, const MethodInfo *method);
 void ccMove(void *controller, Vec3 motion, const MethodInfo *method);
 bool ccGrounded(void *controller, const MethodInfo *method);
-void applyDamage(void *instance, void *dm);
-void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage);
-float getNewSpeed(void *instance, float speed);
-float getDamageMul(void *instance);
+void applyDamage(void *instance, void *dm, const MethodInfo *method);
+void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage, const MethodInfo *method);
+float getNewSpeed(void *instance, float speed, const MethodInfo *method);
+float getDamageMul(void *instance, const MethodInfo *method);
 Il2CppString *getPlayerName(void *instance, const MethodInfo *method);
 void acInjectionStart(void *t, void *cb, const MethodInfo *method);
 void acInjectionDetected(void *t, const MethodInfo *method);
@@ -416,10 +425,10 @@ HookSpec gHookSpecs[] = {
     {kHookFire, &addrFireOnPostRender, reinterpret_cast<void *>(fireOnPostRender), reinterpret_cast<void **>(&oldFireOnPostRender)},
     {kHookMove, &addrCCMove, reinterpret_cast<void *>(ccMove), reinterpret_cast<void **>(&oldCCMove)},
     {kHookGrounded, &addrCCGrounded, reinterpret_cast<void *>(ccGrounded), reinterpret_cast<void **>(&oldCCGrounded)},
-    {kHookDamage, nullptr, reinterpret_cast<void *>(applyDamage), reinterpret_cast<void **>(&oldApplyDamage)},
-    {kHookDie, nullptr, reinterpret_cast<void *>(die), reinterpret_cast<void **>(&oldDie)},
-    {kHookSpeed, nullptr, reinterpret_cast<void *>(getNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed)},
-    {kHookDamageMul, nullptr, reinterpret_cast<void *>(getDamageMul), reinterpret_cast<void **>(&oldGetDamageMul)},
+    {kHookDamage, &addrApplyDamage, reinterpret_cast<void *>(applyDamage), reinterpret_cast<void **>(&oldApplyDamage)},
+    {kHookDie, &addrDie, reinterpret_cast<void *>(die), reinterpret_cast<void **>(&oldDie)},
+    {kHookSpeed, &addrGetNewSpeed, reinterpret_cast<void *>(getNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed)},
+    {kHookDamageMul, &addrDamageMul, reinterpret_cast<void *>(getDamageMul), reinterpret_cast<void **>(&oldGetDamageMul)},
     {kHookName, &addrGetPlayerName, reinterpret_cast<void *>(getPlayerName), reinterpret_cast<void **>(&oldGetPlayerName)},
     {kHookAcInjectionStart, &addrInjectionStart, reinterpret_cast<void *>(acInjectionStart), reinterpret_cast<void **>(&oldInjectionStart)},
     {kHookAcInjectionDetected, &addrInjectionDetected, reinterpret_cast<void *>(acInjectionDetected), reinterpret_cast<void **>(&oldInjectionDetected)},
@@ -438,7 +447,7 @@ HookSpec gHookSpecs[] = {
     {kHookAcAcmStatic, &addrAcmStatic, reinterpret_cast<void *>(acacmStatic), reinterpret_cast<void **>(&oldacmStatic)},
     {kHookAcAcmPrepare, &addrAcmPrepare, reinterpret_cast<void *>(acacmPrepare), reinterpret_cast<void **>(&oldacmPrepare)},
     {kHookAcBanned, &addrBanned, reinterpret_cast<void *>(acBanned), reinterpret_cast<void **>(&oldBanned)},
-    {kHookSkin, &addrSkin, reinterpret_cast<void *>(acSkinTrue), reinterpret_cast<void **>(&gSkinHookOrigin)},
+    {kHookSkin, &addrSkin, reinterpret_cast<void *>(acSkinTrue), reinterpret_cast<void **>(&oldSkinHasItem)},
     {kHookCreateShot, &addrCreateShotHook, reinterpret_cast<void *>(createShotHook), reinterpret_cast<void **>(&oldCreateShotHook)},
 };
 
@@ -569,7 +578,26 @@ void resolveFunctions() {
     addrCCGrounded = resolvePhysics("CharacterController", "get_isGrounded", 0);
     addrGetPlayerName = resolveGame("PlayerScript", "get_playerName", 0);
     miGetPlayerName = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "get_playerName", 0);
+    getPlayerMaxHealth = reinterpret_cast<int (*)(void *, const MethodInfo *)>(resolveGame("PlayerScript", "get_maxHealth", 0));
+    miGetMaxHealth = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "get_maxHealth", 0);
     addrCreateShotHook = resolveGame("PlayerScript", "CreateShot", 3);
+    addrApplyDamage = resolveGame("PlayerScript", "ApplyDamage", 1);
+    addrDie = resolveGame("PlayerScript", "Die", 5);
+    addrGetNewSpeed = resolveGame("PlayerScript", "GetNewSpeed", 1);
+    addrDamageMul = resolveGame("PlayerScript", "get_getDamageMul", 0);
+
+    size_t resolvedDeadOffset = Il2CppGetFieldOffset(kGameImage, "kube", "Pawn", "dead");
+    if (resolvedDeadOffset != static_cast<size_t>(-1)) {
+        fieldPawnDeadOffset = resolvedDeadOffset;
+    }
+    size_t resolvedRespawnOffset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", "_nextRespawnTime");
+    if (resolvedRespawnOffset != static_cast<size_t>(-1)) {
+        fieldNextRespawnOffset = resolvedRespawnOffset;
+    }
+    size_t resolvedTeamOffset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", "team");
+    if (resolvedTeamOffset != static_cast<size_t>(-1)) {
+        fieldTeamOffset = resolvedTeamOffset;
+    }
     const char *healthNames[] = {"health", "_health", "Health", "m_Health", "currentHealth", "curHealth"};
     for (const char *healthName : healthNames) {
         size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", healthName);
@@ -606,7 +634,8 @@ void resolveFunctions() {
     addrBanned = resolveGame("ObjectsHolderScript", "Banned", 1);
     addrSkin = resolveGame("SkinDescObj", "get_hasItem", 0);
 
-    FBLOG("resolve addrs ps=%p pu=%p wu=%p move=%p", addrPlayerStart, addrPlayerUpdate, addrWeaponUpdate, addrCCMove);
+    FBLOG("resolve addrs ps=%p pu=%p wu=%p move=%p dmg=%p die=%p skin=%p", addrPlayerStart,
+          addrPlayerUpdate, addrWeaponUpdate, addrCCMove, addrApplyDamage, addrDie, addrSkin);
     gFunctionsResolved.store(true);
 }
 
@@ -660,7 +689,7 @@ void *gameHookThread(void *) {
         }
         FBLOG("assemblies ready %d", attempt);
         resolveFunctions();
-        tryInstallHooks();
+        requestHooks(kHookSkin);
         if (gDeviceSpoof.load()) {
             installDeviceSpoofHooks();
         }
@@ -679,7 +708,14 @@ bool isLocal(void *player) {
 }
 
 int teamOf(void *player) {
-    return player != nullptr ? *reinterpret_cast<int *>(static_cast<char *>(player) + 0x2A8) : 0;
+    return player != nullptr ? *reinterpret_cast<int *>(static_cast<char *>(player) + fieldTeamOffset) : 0;
+}
+
+bool isPawnDead(void *player) {
+    if (player == nullptr || fieldPawnDeadOffset == static_cast<size_t>(-1)) {
+        return false;
+    }
+    return *reinterpret_cast<bool *>(static_cast<char *>(player) + fieldPawnDeadOffset);
 }
 
 void registerPlayer(void *player) {
@@ -695,7 +731,7 @@ void registerPlayer(void *player) {
 }
 
 bool isEnemy(void *player) {
-    if (player == nullptr || player == gLocalPlayer || isLocal(player)) {
+    if (player == nullptr || player == gLocalPlayer || isPawnDead(player) || isLocal(player)) {
         return false;
     }
     if (gLocalPlayer != nullptr && teamOf(player) == teamOf(gLocalPlayer)) {
@@ -847,10 +883,22 @@ int valueAtOffset(void *player, size_t offset, int fallback) {
 }
 
 int healthOf(void *player) {
-    return valueAtOffset(player, fieldHealthOffset, 100);
+    int value = fieldHealthOffset != static_cast<size_t>(-1)
+            ? valueAtOffset(player, fieldHealthOffset + 8, -1)
+            : -1;
+    if (value < 0) {
+        value = valueAtOffset(player, fieldHealthOffset, 100);
+    }
+    return value;
 }
 
 int maxHealthOf(void *player) {
+    if (getPlayerMaxHealth != nullptr && miGetMaxHealth != nullptr) {
+        int value = getPlayerMaxHealth(player, miGetMaxHealth);
+        if (value > 0) {
+            return value;
+        }
+    }
     int value = valueAtOffset(player, fieldMaxHealthOffset, 100);
     return value > 0 ? value : 100;
 }
@@ -1117,26 +1165,26 @@ Il2CppString *getPlayerName(void *instance, const MethodInfo *method) {
     return oldGetPlayerName != nullptr ? oldGetPlayerName(instance, method) : nullptr;
 }
 
-void applyDamage(void *instance, void *dm) {
+void applyDamage(void *instance, void *dm, const MethodInfo *method) {
     if (gNoDeath.load() && isLocal(instance)) {
         return;
     }
     if (oldApplyDamage != nullptr) {
-        oldApplyDamage(instance, dm);
+        oldApplyDamage(instance, dm, method);
     }
 }
 
-void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage) {
+void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage, const MethodInfo *method) {
     if (gNoDeath.load() && isLocal(instance)) {
         return;
     }
     if (oldDie != nullptr) {
-        oldDie(instance, idKiller, myPoints, isHeadshot, weaponType, damage);
+        oldDie(instance, idKiller, myPoints, isHeadshot, weaponType, damage, method);
     }
 }
 
-float getNewSpeed(void *instance, float speed) {
-    float result = oldGetNewSpeed != nullptr ? oldGetNewSpeed(instance, speed) : speed;
+float getNewSpeed(void *instance, float speed, const MethodInfo *method) {
+    float result = oldGetNewSpeed != nullptr ? oldGetNewSpeed(instance, speed, method) : speed;
     if (isLocal(instance)) {
         float multiplier = gSpeedMultiplier.load();
         if (multiplier > 0.0f) {
@@ -1146,8 +1194,8 @@ float getNewSpeed(void *instance, float speed) {
     return result;
 }
 
-float getDamageMul(void *instance) {
-    float result = oldGetDamageMul != nullptr ? oldGetDamageMul(instance) : 1.0f;
+float getDamageMul(void *instance, const MethodInfo *method) {
+    float result = oldGetDamageMul != nullptr ? oldGetDamageMul(instance, method) : 1.0f;
     if (isLocal(instance)) {
         float multiplier = gDamageMultiplier.load();
         if (multiplier > 0.0f) {
@@ -1170,6 +1218,9 @@ void localUpdate(void *instance, const MethodInfo *method) {
     }
     if (instance == nullptr) {
         return;
+    }
+    if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
+        gPlayerList.clear();
     }
     gLocalPlayer = instance;
     gLocalCharacterController = fieldPlayerControllerOffset != static_cast<size_t>(-1)
@@ -1194,8 +1245,8 @@ void localUpdate(void *instance, const MethodInfo *method) {
     if (gNoSpread.load()) {
         *reinterpret_cast<float *>(static_cast<char *>(instance) + 0x4D8) = 0.0f;
     }
-    if (gAutoRespawn.load() && *reinterpret_cast<bool *>(static_cast<char *>(instance) + 0x54)) {
-        *reinterpret_cast<float *>(static_cast<char *>(instance) + 0x5F8) = 0.0f;
+    if (gAutoRespawn.load() && isPawnDead(instance) && fieldNextRespawnOffset != static_cast<size_t>(-1)) {
+        *reinterpret_cast<float *>(static_cast<char *>(instance) + fieldNextRespawnOffset) = 0.0f;
     }
     if (gTeleKill.load() || gAutoFireAim.load() || gTeleportPlayer.load()) {
         void *target = findClosestEnemy(instance);
@@ -1214,7 +1265,9 @@ void localUpdate(void *instance, const MethodInfo *method) {
                 void *targetTransform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(target, miGetComponentTransform) : nullptr;
                 if (transform != nullptr && targetTransform != nullptr && setTransformPosition != nullptr &&
                     miSetTransformPosition != nullptr && miGetTransformPosition != nullptr) {
-                    setTransformPosition(transform, getTransformPosition(targetTransform, miGetTransformPosition), miSetTransformPosition);
+                    Vec3 destination = getTransformPosition(targetTransform, miGetTransformPosition);
+                    destination.y += 1.0f;
+                    setTransformPosition(transform, destination, miSetTransformPosition);
                 }
             }
             bool shouldShoot = gTeleKill.load();
@@ -1751,8 +1804,11 @@ unsigned int acHash(void *buf, int len, unsigned int seed) {
     return oldHash != nullptr ? oldHash(buf, len, seed) : 0;
 }
 
-bool acSkinTrue(void *, const MethodInfo *) {
-    return true;
+bool acSkinTrue(void *instance, const MethodInfo *method) {
+    if (gUnlockedSkins.load()) {
+        return true;
+    }
+    return oldSkinHasItem != nullptr ? oldSkinHasItem(instance, method) : false;
 }
 
 void spoofBanned(void *, int, const MethodInfo *) {
@@ -1935,11 +1991,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureEsp:
             gEsp.store(enabled);
-            if (enabled) requestHooks(kHookFire);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
             break;
         case FeatureAimbot:
             gAimbot.store(enabled);
-            if (enabled) requestHooks(kHookPlayerUpdate);
+            if (enabled) requestHooks(kHookPlayerUpdate | kHookLocalUpdate);
             break;
         case FeatureRapidFire:
             gRapidFire.store(enabled);
@@ -1989,7 +2045,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureTeleKill:
             gTeleKill.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookWeaponUpdate);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookWeaponUpdate | kHookPlayerUpdate);
             break;
         case FeatureUnderground:
             gUnderground.store(enabled);
@@ -1997,7 +2053,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureAutoFireAim:
             gAutoFireAim.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerUpdate);
             break;
         case FeatureKillfeedSpoofer:
             gKillfeedSpoofer.store(enabled);
@@ -2005,11 +2061,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureTeleportPlayer:
             gTeleportPlayer.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerUpdate);
             break;
         case FeatureEspDistance:
             gEspDistance.store(value > 0 ? static_cast<float>(value) : 500.0f);
-            if (enabled) requestHooks(kHookFire);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
             break;
         case FeatureAimDistance:
             gAimDistance.store(value > 0 ? static_cast<float>(value) : 500.0f);
@@ -2030,11 +2086,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureEspLine:
             gEspLine.store(enabled);
-            if (enabled) requestHooks(kHookFire);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
             break;
         case FeatureEspBox:
             gEspBox.store(enabled);
-            if (enabled) requestHooks(kHookFire);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
             break;
         case FeatureSilentAim360:
             gSilentAim360.store(enabled);
@@ -2074,7 +2130,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
                 case FeatureLineOrigin: gLineOrigin.store(value); break;
                 default: break;
             }
-            requestHooks(kHookFire);
+            requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
             break;
         case FeatureRadarRange:
             gRadarRange.store(value > 0 ? static_cast<float>(value) : 100.0f);
