@@ -303,7 +303,7 @@ void *addrBanned = nullptr;
 void *addrSkin = nullptr;
 void *addrCreateShotHook = nullptr;
 
-jstring (*oldGetPlayerName)(void *instance, const MethodInfo *) = nullptr;
+Il2CppString *(*oldGetPlayerName)(void *instance, const MethodInfo *) = nullptr;
 void (*oldApplyDamage)(void *instance, void *dm) = nullptr;
 void (*oldDie)(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage) = nullptr;
 float (*oldGetNewSpeed)(void *instance, float speed) = nullptr;
@@ -372,7 +372,7 @@ void applyDamage(void *instance, void *dm);
 void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage);
 float getNewSpeed(void *instance, float speed);
 float getDamageMul(void *instance);
-jstring getPlayerName(void *instance, const MethodInfo *method);
+Il2CppString *getPlayerName(void *instance, const MethodInfo *method);
 void acInjectionStart(void *t, void *cb, const MethodInfo *method);
 void acInjectionDetected(void *t, const MethodInfo *method);
 void acInjectionAssemblyLoaded(void *t, void *s, void *a, const MethodInfo *method);
@@ -1110,12 +1110,9 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
     oldCreateShotHook(player, origin, direction, numWeapon, method);
 }
 
-jstring getPlayerName(void *instance, const MethodInfo *method) {
-    if (gKillfeedSpoofer.load() && gVm != nullptr) {
-        JNIEnv *env = nullptr;
-        if (gVm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) == JNI_OK && env != nullptr) {
-            return env->NewStringUTF("Player");
-        }
+Il2CppString *getPlayerName(void *instance, const MethodInfo *method) {
+    if (gKillfeedSpoofer.load()) {
+        return Il2CppString::Create("Player");
     }
     return oldGetPlayerName != nullptr ? oldGetPlayerName(instance, method) : nullptr;
 }
