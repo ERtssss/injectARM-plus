@@ -201,6 +201,7 @@ struct FeatureColor {
 };
 
 std::vector<void *> gPlayerList;
+std::vector<void *> gEnemyEntities;
 void *gLocalPlayer = nullptr;
 void *gLocalCharacterController = nullptr;
 bool gWasUnderground = false;
@@ -237,6 +238,8 @@ const MethodInfo *miSetCameraBackgroundColor = nullptr;
 size_t fieldPlayerControllerOffset = 0xE0;
 size_t fieldHealthOffset = static_cast<size_t>(-1);
 size_t fieldMaxHealthOffset = static_cast<size_t>(-1);
+size_t fieldEnemyHealthOffset = static_cast<size_t>(-1);
+size_t fieldEnemyMaxHealthOffset = static_cast<size_t>(-1);
 size_t fieldPawnDeadOffset = 0x41;
 size_t fieldNextRespawnOffset = 0x5F8;
 size_t fieldTeamOffset = 0x2A8;
@@ -614,6 +617,20 @@ void resolveFunctions() {
             break;
         }
     }
+    for (const char *healthName : healthNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "EnemyScript", healthName);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldEnemyHealthOffset = resolved;
+            break;
+        }
+    }
+    for (const char *maxHealthName : maxHealthNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "EnemyScript", maxHealthName);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldEnemyMaxHealthOffset = resolved;
+            break;
+        }
+    }
 
     addrInjectionStart = resolveAc("InjectionDetector", "StartDetectionInternal", 1);
     addrInjectionDetected = resolveAc("InjectionDetector", "OnInjectionDetected", 0);
@@ -735,8 +752,37 @@ void registerPlayer(void *player) {
     gPlayerList.push_back(player);
 }
 
+bool isEnemyEntity(void *player) {
+    for (void *existing : gEnemyEntities) {
+        if (existing == player) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void registerEnemyEntity(void *entity, void *playerScript) {
+    if (entity == nullptr) {
+        return;
+    }
+    if (!isEnemyEntity(entity)) {
+        gEnemyEntities.push_back(entity);
+    }
+    if (playerScript != nullptr) {
+        registerPlayer(playerScript);
+    } else {
+        registerPlayer(entity);
+    }
+}
+
 bool isEnemy(void *player) {
-    if (player == nullptr || player == gLocalPlayer || isPawnDead(player) || isLocal(player)) {
+    if (player == nullptr || player == gLocalPlayer || isPawnDead(player)) {
+        return false;
+    }
+    if (isEnemyEntity(player)) {
+        return true;
+    }
+    if (isLocal(player)) {
         return false;
     }
     if (gLocalPlayer != nullptr && fieldTeamOffset != static_cast<size_t>(-1)) {
@@ -874,6 +920,9 @@ void lineOriginPoint(int origin, int width, int height, float &x, float &y) {
 }
 
 const char *nameOfPlayer(void *player) {
+    if (isEnemyEntity(player)) {
+        return "BOT";
+    }
     if (player == nullptr || addrGetPlayerName == nullptr || miGetPlayerName == nullptr) {
         return "ENEMY";
     }
@@ -892,6 +941,15 @@ int valueAtOffset(void *player, size_t offset, int fallback) {
 }
 
 int healthOf(void *player) {
+    if (isEnemyEntity(player)) {
+        int value = fieldEnemyHealthOffset != static_cast<size_t>(-1)
+                ? valueAtOffset(player, fieldEnemyHealthOffset + 8, -1)
+                : -1;
+        if (value < 0) {
+            value = valueAtOffset(player, fieldEnemyHealthOffset, 100);
+        }
+        return value;
+    }
     int value = fieldHealthOffset != static_cast<size_t>(-1)
             ? valueAtOffset(player, fieldHealthOffset + 8, -1)
             : -1;
@@ -902,6 +960,15 @@ int healthOf(void *player) {
 }
 
 int maxHealthOf(void *player) {
+    if (isEnemyEntity(player)) {
+        int value = fieldEnemyMaxHealthOffset != static_cast<size_t>(-1)
+                ? valueAtOffset(player, fieldEnemyMaxHealthOffset + 8, -1)
+                : -1;
+        if (value <= 0) {
+            value = valueAtOffset(player, fieldEnemyMaxHealthOffset, 100);
+        }
+        return value > 0 ? value : 100;
+    }
     if (getPlayerMaxHealth != nullptr && miGetMaxHealth != nullptr) {
         int value = getPlayerMaxHealth(player, miGetMaxHealth);
         if (value > 0) {
@@ -913,6 +980,9 @@ int maxHealthOf(void *player) {
 }
 
 const char *weaponNameOf(void *player) {
+    if (isEnemyEntity(player)) {
+        return "BOT";
+    }
     if (player == nullptr) {
         return "WPN";
     }
@@ -1022,11 +1092,12 @@ void applySpinAndGiant(void *entity, void *psOverride) {
         return;
     }
     void *ps = psOverride != nullptr ? psOverride : entity;
-    if (psOverride == nullptr && isLocal(entity)) {
+    bool enemyEntity = isEnemyEntity(entity);
+    if (!enemyEntity && psOverride == nullptr && isLocal(entity)) {
         return;
     }
     int myTeam = gLocalPlayer != nullptr ? teamOf(gLocalPlayer) : -1;
-    if (ps != nullptr && myTeam >= 0 && teamOf(ps) == myTeam) {
+    if (!enemyEntity && ps != nullptr && myTeam >= 0 && teamOf(ps) == myTeam) {
         return;
     }
     void *transform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(entity, miGetComponentTransform) : nullptr;
@@ -1308,13 +1379,14 @@ void playerUpdate(void *instance, const MethodInfo *method) {
     if (instance == nullptr) {
         return;
     }
-    registerPlayer(instance);
     if (isLocal(instance)) {
         if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
             gPlayerList.clear();
+            gEnemyEntities.clear();
         }
         gLocalPlayer = instance;
     }
+    registerPlayer(instance);
     applyUnderground();
     if (!gAimbot.load() || gLocalPlayer == nullptr || instance != gLocalPlayer ||
         getMainCamera == nullptr || getComponentTransform == nullptr ||
@@ -1366,6 +1438,7 @@ void enemyLateUpdate(void *instance, const MethodInfo *method) {
     if (oldEnemyLateUpdate != nullptr) {
         oldEnemyLateUpdate(instance, method);
     }
+    registerEnemyEntity(instance, nullptr);
     applySpinAndGiant(instance, nullptr);
 }
 
@@ -1374,6 +1447,9 @@ void botUpdate(void *instance, const MethodInfo *method) {
         oldBotUpdate(instance, method);
     }
     void *ps = instance != nullptr ? *reinterpret_cast<void **>(static_cast<char *>(instance) + 0x28) : nullptr;
+    if (ps != nullptr) {
+        registerPlayer(ps);
+    }
     applySpinAndGiant(instance, ps);
 }
 
@@ -2043,11 +2119,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureEsp:
             gEsp.store(enabled);
-            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookEnemyLate | kHookBot);
             break;
         case FeatureAimbot:
             gAimbot.store(enabled);
-            if (enabled) requestHooks(kHookPlayerUpdate | kHookLocalUpdate | kHookCreateShot);
+            if (enabled) requestHooks(kHookPlayerUpdate | kHookLocalUpdate | kHookCreateShot | kHookEnemyLate | kHookBot);
             break;
         case FeatureRapidFire:
             gRapidFire.store(enabled);
@@ -2182,7 +2258,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
                 case FeatureLineOrigin: gLineOrigin.store(value); break;
                 default: break;
             }
-            requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate);
+            requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookEnemyLate | kHookBot);
             break;
         case FeatureRadarRange:
             gRadarRange.store(value > 0 ? static_cast<float>(value) : 100.0f);
