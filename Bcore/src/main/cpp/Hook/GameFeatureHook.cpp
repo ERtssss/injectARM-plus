@@ -286,6 +286,10 @@ void *addrWeaponUpdate = nullptr;
 void *addrPlayerLateUpdate = nullptr;
 void *addrEnemyLateUpdate = nullptr;
 void *addrBotUpdate = nullptr;
+void *addrFindObjectsOfType = nullptr;
+const MethodInfo *miFindObjectsOfType = nullptr;
+void *klassPlayerScript = nullptr;
+void *klassEnemyScript = nullptr;
 void *addrFireOnPostRender = nullptr;
 void *addrCCMove = nullptr;
 void *addrCCGrounded = nullptr;
@@ -576,6 +580,12 @@ void resolveFunctions() {
     addrPlayerLateUpdate = resolveGame("PlayerScript", "LateUpdate", 0);
     addrEnemyLateUpdate = resolveGame("EnemyScript", "LateUpdate", 0);
     addrBotUpdate = resolveGame("BotScript", "Update", 0);
+    addrFindObjectsOfType = resolveCore("Object", "FindObjectsOfType", 1);
+    miFindObjectsOfType = resolveCoreInfo("Object", "FindObjectsOfType", 1);
+    klassPlayerScript = Il2CppGetClassType(kGameImage, "", "PlayerScript");
+    klassEnemyScript = Il2CppGetClassType(kGameImage, "", "EnemyScript");
+    FBLOG("scene enum find=%p info=%p psClass=%p enemyClass=%p",
+          addrFindObjectsOfType, miFindObjectsOfType, klassPlayerScript, klassEnemyScript);
     addrFireOnPostRender = resolveCore("Camera", "FireOnPostRender", 1);
     addrCCMove = resolvePhysics("CharacterController", "Move", 1);
     addrCCGrounded = resolvePhysics("CharacterController", "get_isGrounded", 0);
@@ -793,6 +803,54 @@ bool isEnemy(void *player) {
         }
     }
     return true;
+}
+
+void refreshScenePlayers() {
+    static std::chrono::steady_clock::time_point lastRefresh{};
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+    if (now - lastRefresh < std::chrono::seconds(1)) {
+        return;
+    }
+    lastRefresh = now;
+    if (addrFindObjectsOfType == nullptr || miFindObjectsOfType == nullptr) {
+        return;
+    }
+    using FindObjectsFn = Il2CppArray<void *> *(*)(void *, const MethodInfo *);
+    FindObjectsFn findObjects = reinterpret_cast<FindObjectsFn>(addrFindObjectsOfType);
+    void *classes[2] = {klassPlayerScript, klassEnemyScript};
+    int found[2] = {0, 0};
+    for (int index = 0; index < 2; ++index) {
+        Il2CppObject *typeObject = Il2CppClassGetTypeObject(classes[index]);
+        if (typeObject == nullptr) {
+            continue;
+        }
+        Il2CppArray<void *> *array = findObjects(typeObject, miFindObjectsOfType);
+        if (array == nullptr) {
+            continue;
+        }
+        int count = array->getLength();
+        found[index] = count;
+        for (int i = 0; i < count; ++i) {
+            void *object = array->m_Items[i];
+            if (object == nullptr) {
+                continue;
+            }
+            if (index == 0) {
+                if (isLocal(object)) {
+                    if (gLocalPlayer == nullptr) {
+                        gLocalPlayer = object;
+                    }
+                }
+                registerPlayer(object);
+            } else {
+                registerEnemyEntity(object, nullptr);
+            }
+        }
+    }
+    static std::atomic<int> refreshLogFrames{0};
+    if (refreshLogFrames.fetch_add(1) % 5 == 0) {
+        FBLOG("scene refresh ps=%d enemy=%d list=%zu local=%p", found[0], found[1], gPlayerList.size(), gLocalPlayer);
+    }
 }
 
 Vec3 entityPosition(void *entity) {
@@ -1387,6 +1445,7 @@ void playerUpdate(void *instance, const MethodInfo *method) {
         gLocalPlayer = instance;
     }
     registerPlayer(instance);
+    refreshScenePlayers();
     applyUnderground();
     if (!gAimbot.load() || gLocalPlayer == nullptr || instance != gLocalPlayer ||
         getMainCamera == nullptr || getComponentTransform == nullptr ||

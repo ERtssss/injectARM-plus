@@ -262,6 +262,10 @@ void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char
 const MethodInfo *Il2CppGetMethodInfo(const char *image, const char *namespaze, const char *clazz, const char *name, int argsCount = 0);
 void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char *clazz, const char *name, char **args, int argsCount);
 
+void *Il2CppFindClassAnyImage(const char *namespaze, const char *clazz);
+const MethodInfo *Il2CppGetMethodInfoFromClass(void *klass, const char *name, int argsCount = 0);
+Il2CppObject *Il2CppClassGetTypeObject(void *klass);
+
 size_t Il2CppGetFieldOffset(const char *image, const char *namespaze, const char *clazz, const char *name);
 size_t Il2CppGetStaticFieldOffset(const char *image, const char *namespaze, const char *clazz, const char *name);
 

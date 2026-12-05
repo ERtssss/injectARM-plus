@@ -34,6 +34,8 @@ void *(*il2cpp_method_get_param)(void *method, uint32_t index);
 void *(*il2cpp_class_get_methods)(void *klass, void **iter);
 const char *(*il2cpp_method_get_name)(void *method);
 void *(*il2cpp_object_new)(void *klass);
+void *(*il2cpp_class_get_type)(void *klass);
+Il2CppObject *(*il2cpp_type_get_object)(const Il2CppType *type);
 }
 
 int is_surrogate(UTF16 uc) {
@@ -119,6 +121,54 @@ void *Il2CppGetImageByName(const char *image) {
         }
     }
     return 0;
+}
+
+void *Il2CppFindClassAnyImage(const char *namespaze, const char *clazz) {
+    if (il2cpp_domain_get == nullptr || il2cpp_domain_get_assemblies == nullptr ||
+        il2cpp_assembly_get_image == nullptr || il2cpp_class_from_name == nullptr) {
+        return 0;
+    }
+    void *domain = il2cpp_domain_get();
+    if (domain == nullptr) {
+        return 0;
+    }
+    size_t size = 0;
+    void **assemblies = il2cpp_domain_get_assemblies(domain, &size);
+    if (assemblies == nullptr) {
+        return 0;
+    }
+    for (size_t i = 0; i < size; ++i) {
+        void *img = (void *)il2cpp_assembly_get_image(assemblies[i]);
+        if (img == nullptr) {
+            continue;
+        }
+        void *klass = il2cpp_class_from_name(img, namespaze, clazz);
+        if (klass != nullptr) {
+            return klass;
+        }
+    }
+    return 0;
+}
+
+const MethodInfo *Il2CppGetMethodInfoFromClass(void *klass, const char *name, int argsCount) {
+    if (klass == nullptr || il2cpp_class_get_method_from_name == nullptr) {
+        return nullptr;
+    }
+    return (const MethodInfo *)il2cpp_class_get_method_from_name(klass, name, argsCount);
+}
+
+Il2CppObject *Il2CppClassGetTypeObject(void *klass) {
+    if (klass == nullptr || il2cpp_type_get_object == nullptr) {
+        return nullptr;
+    }
+    const Il2CppType *type = nullptr;
+    if (il2cpp_class_get_type != nullptr) {
+        type = (const Il2CppType *)il2cpp_class_get_type(klass);
+    }
+    if (type == nullptr) {
+        type = ((Il2CppClass *)klass)->_1.byval_arg;
+    }
+    return type != nullptr ? il2cpp_type_get_object(type) : nullptr;
 }
 
 void *Il2CppGetClassType(const char *image, const char *namespaze, const char *clazz) {
@@ -358,6 +408,8 @@ void Il2CppAttach(const char *name) {
     il2cpp_class_get_methods = (void *(*)(void *, void **))xdl_sym(handle, "il2cpp_class_get_methods", 0);
     il2cpp_method_get_name = (const char *(*)(void *))xdl_sym(handle, "il2cpp_method_get_name", 0);
     il2cpp_object_new = (void *(*)(void *))xdl_sym(handle, "il2cpp_object_new", 0);
+    il2cpp_class_get_type = (void *(*)(void *))xdl_sym(handle, "il2cpp_class_get_type", 0);
+    il2cpp_type_get_object = (Il2CppObject *(*)(const Il2CppType *))xdl_sym(handle, "il2cpp_type_get_object", 0);
     while (il2cpp_domain_get != nullptr && il2cpp_domain_get_assemblies != nullptr &&
            il2cpp_assembly_get_image != nullptr && il2cpp_image_get_name != nullptr) {
         size_t size = 0;
