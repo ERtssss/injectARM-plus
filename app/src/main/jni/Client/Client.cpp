@@ -175,6 +175,13 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
             OBFUSCATE("Toggle_ESP offscreen arrows"),
             OBFUSCATE("Toggle_ESP outline"),
             OBFUSCATE("Spinner_Line position_Bottom,Middle,Top,Left,Right"),
+            OBFUSCATE("Toggle_ESP teammates"),
+            OBFUSCATE("Toggle_Aimbot FOV circle"),
+            OBFUSCATE("SeekBar_Aim smoothing_1_100"),
+            OBFUSCATE("Toggle_Crosshair"),
+            OBFUSCATE("Toggle_FPS counter"),
+            OBFUSCATE("Toggle_Watermark"),
+            OBFUSCATE("SeekBar_Camera FOV_0_120"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),
