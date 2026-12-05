@@ -13,6 +13,7 @@ import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppManager
 import com.onebitmonochrome.blacksbbox.app.ModMenuLauncher
 import com.onebitmonochrome.blacksbbox.databinding.ActivityMainBinding
+import com.onebitmonochrome.blacksbbox.util.LogExporter
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
@@ -46,6 +47,7 @@ class MainActivity : LoadingActivity() {
             setContentView(viewBinding.root)
             initToolbar(viewBinding.toolbarLayout.toolbar, R.string.app_name)
             viewBinding.injectButton.setOnClickListener { inject() }
+            viewBinding.logsButton.setOnClickListener { exportLogs() }
 
             checkStoragePermission()
             checkVpnPermission()
@@ -68,6 +70,38 @@ class MainActivity : LoadingActivity() {
             Log.e(TAG, "Injection failed: ${e.message}")
             toast("Injection failed: ${e.message}")
         }
+    }
+
+    private fun exportLogs() {
+        viewBinding.logsButton.isEnabled = false
+        toast("Собираю лог...")
+        Thread {
+            try {
+                val snapshot =
+                        LogExporter.saveSnapshot(
+                                this@MainActivity,
+                                "Manual Log Share from injectARM+"
+                        )
+                runOnUiThread {
+                    viewBinding.logsButton.isEnabled = true
+                    if (isFinishing) return@runOnUiThread
+                    MaterialDialog(this).show {
+                        title(text = "Лог готов")
+                        message(text = "Файл:\n${snapshot.displayPath}")
+                        positiveButton(text = "Поделиться") {
+                            LogExporter.share(this@MainActivity, snapshot.file)
+                        }
+                        negativeButton(text = "OK") { }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Log export failed: ${e.message}")
+                runOnUiThread {
+                    viewBinding.logsButton.isEnabled = true
+                    toast("Не удалось собрать лог: ${e.message}")
+                }
+            }
+        }.start()
     }
 
     private fun checkStoragePermission() {

@@ -5,7 +5,6 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
 import android.os.Build
-import androidx.core.content.FileProvider
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.preference.PreferenceManager
@@ -17,14 +16,9 @@ import top.niunaijun.blackbox.BlackBoxCore
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppFreezeManager
 import com.onebitmonochrome.blacksbbox.app.AppManager
+import com.onebitmonochrome.blacksbbox.util.LogExporter
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.gms.GmsManagerActivity
-import java.io.File
-import java.io.FileOutputStream
-import java.nio.charset.StandardCharsets
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class SettingFragment : PreferenceFragmentCompat() {
 
@@ -281,10 +275,13 @@ class SettingFragment : PreferenceFragmentCompat() {
             toast(R.string.share_logs_preparing)
             Thread {
                 try {
-                    val logFile = buildShareableLogFile()
+                    val snapshot = LogExporter.saveSnapshot(
+                            requireContext(),
+                            "Manual Log Share from Settings"
+                    )
                     activity?.runOnUiThread {
                         sendLogsPreference.isEnabled = true
-                        shareLogFile(logFile)
+                        LogExporter.share(requireContext(), snapshot.file)
                     }
                 } catch (_: Exception) {
                     activity?.runOnUiThread {
@@ -327,69 +324,4 @@ class SettingFragment : PreferenceFragmentCompat() {
         }
     }
 
-    private fun buildShareableLogFile(): File {
-        val context = requireContext()
-        val outDir = File(context.cacheDir, "shared_logs")
-        if (!outDir.exists()) {
-            outDir.mkdirs()
-        }
-
-        val fileName = "blackbox_log_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.txt"
-        val outFile = File(outDir, fileName)
-        FileOutputStream(outFile).use { fos ->
-            val header = buildString {
-                append("Caption: Manual Log Share from Settings\n\n")
-                append(getDeviceInfoString())
-                append("\n\n--- LOGCAT ---\n")
-            }
-            fos.write(header.toByteArray(StandardCharsets.UTF_8))
-
-            val process = Runtime.getRuntime().exec("logcat -d -v threadtime")
-            process.inputStream.use { input ->
-                val buffer = ByteArray(8192)
-                while (true) {
-                    val len = input.read(buffer)
-                    if (len <= 0) break
-                    fos.write(buffer, 0, len)
-                }
-            }
-        }
-        return outFile
-    }
-
-    private fun shareLogFile(file: File) {
-        val context = requireContext()
-        val authority = context.packageName + ".fileprovider"
-        val uri = FileProvider.getUriForFile(context, authority, file)
-
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Blacks BlackBox debug logs")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(Intent.createChooser(sendIntent, getString(R.string.share_logs_chooser_title)))
-    }
-
-    private fun getDeviceInfoString(): String {
-        return buildString {
-            append("DEVICE INFORMATION\n")
-            append("------------------\n")
-            append("Android Version: ").append(Build.VERSION.RELEASE).append("\n")
-            append("SDK Level: ").append(Build.VERSION.SDK_INT).append("\n")
-            append("Build ID: ").append(Build.ID).append("\n")
-            append("Build Display: ").append(Build.DISPLAY).append("\n")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                append("Security Patch: ").append(Build.VERSION.SECURITY_PATCH).append("\n")
-            }
-            append("Manufacturer: ").append(Build.MANUFACTURER).append("\n")
-            append("Brand: ").append(Build.BRAND).append("\n")
-            append("Model: ").append(Build.MODEL).append("\n")
-            append("Device: ").append(Build.DEVICE).append("\n")
-            append("Product: ").append(Build.PRODUCT).append("\n")
-            append("Board: ").append(Build.BOARD).append("\n")
-            append("Hardware: ").append(Build.HARDWARE).append("\n")
-            append("Supported ABIs: ").append(Build.SUPPORTED_ABIS.joinToString()).append("\n")
-        }
-    }
 }
