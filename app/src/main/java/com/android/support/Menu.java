@@ -115,14 +115,14 @@ public class Menu {
     LinearLayout[] categoryViews = new LinearLayout[6];
     TextView[] navButtons = new TextView[6];
     String[] allFeatures;
-    final String[] CATEGORIES = {"ESP", "AIMBOT", "GAME", "MISC", "ANTICHEAT", "PLAYER"};
+    final String[] CATEGORIES = {"COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"};
     final int[][] CATEGORY_INDEXES = {
-            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54},
-            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 2, 3, 12, 13, 4, 1, 9, 8},
-            {7, 32, 6, 15, 17, 16, 5, 18, 19, 25, 33, 20, 21, 28, 24, 0, 14},
-            {27, 50, 51},
-            {22},
-            {23}
+            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 8},
+            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 50},
+            {1, 2, 3, 4, 12, 13, 9},
+            {7, 32, 6, 15, 17, 16, 5, 25, 33},
+            {0, 14, 23, 28, 24, 20, 21, 18, 19},
+            {27, 51, 22}
     };
     int activeCategory = 0;
     LinearLayout.LayoutParams scrlLLExpanded, scrlLL;
