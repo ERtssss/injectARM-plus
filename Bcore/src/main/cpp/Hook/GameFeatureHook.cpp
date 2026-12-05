@@ -132,6 +132,7 @@ const uint64_t kHookAntiCheat = kHookAcInjectionStart | kHookAcInjectionDetected
 const uint64_t kHookSkin = 1ULL << 32;
 const uint64_t kHookCreateShot = 1ULL << 33;
 const uint64_t kHookCameraFov = 1ULL << 34;
+const uint64_t kHookPlayerSerialize = 1ULL << 35;
 
 std::atomic<bool> gNoDeath(false);
 std::atomic<bool> gInfiniteAmmo(false);
@@ -306,6 +307,7 @@ void *addrPlayerUpdate = nullptr;
 void *addrLocalUpdate = nullptr;
 void *addrWeaponUpdate = nullptr;
 void *addrPlayerLateUpdate = nullptr;
+void *addrPlayerSerialize = nullptr;
 void *addrEnemyLateUpdate = nullptr;
 void *addrBotUpdate = nullptr;
 void *addrFindObjectsOfType = nullptr;
@@ -351,6 +353,13 @@ void (*oldPlayerStart)(void *instance, const MethodInfo *) = nullptr;
 void (*oldLocalUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldPlayerUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldPlayerLateUpdate)(void *instance, const MethodInfo *) = nullptr;
+struct PhotonMessageInfoLayout {
+    int32_t timeInt;
+    int32_t pad;
+    void *sender;
+    void *photonView;
+};
+void (*oldPlayerSerialize)(void *instance, void *stream, PhotonMessageInfoLayout info) = nullptr;
 void (*oldEnemyLateUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldBotUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldFireOnPostRender)(void *camera, const MethodInfo *) = nullptr;
@@ -403,6 +412,7 @@ void playerUpdate(void *instance, const MethodInfo *method);
 void localUpdate(void *instance, const MethodInfo *method);
 void weaponUpdate(void *instance, const MethodInfo *method);
 void playerLateUpdate(void *instance, const MethodInfo *method);
+void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info);
 void enemyLateUpdate(void *instance, const MethodInfo *method);
 void botUpdate(void *instance, const MethodInfo *method);
 void fireOnPostRender(void *camera, const MethodInfo *method);
@@ -451,6 +461,7 @@ HookSpec gHookSpecs[] = {
     {kHookLocalUpdate, &addrLocalUpdate, reinterpret_cast<void *>(localUpdate), reinterpret_cast<void **>(&oldLocalUpdate)},
     {kHookWeaponUpdate, &addrWeaponUpdate, reinterpret_cast<void *>(weaponUpdate), reinterpret_cast<void **>(&oldWeaponUpdate)},
     {kHookPlayerLate, &addrPlayerLateUpdate, reinterpret_cast<void *>(playerLateUpdate), reinterpret_cast<void **>(&oldPlayerLateUpdate)},
+    {kHookPlayerSerialize, &addrPlayerSerialize, reinterpret_cast<void *>(playerSerialize), reinterpret_cast<void **>(&oldPlayerSerialize)},
     {kHookEnemyLate, &addrEnemyLateUpdate, reinterpret_cast<void *>(enemyLateUpdate), reinterpret_cast<void **>(&oldEnemyLateUpdate)},
     {kHookBot, &addrBotUpdate, reinterpret_cast<void *>(botUpdate), reinterpret_cast<void **>(&oldBotUpdate)},
     {kHookFire, &addrFireOnPostRender, reinterpret_cast<void *>(fireOnPostRender), reinterpret_cast<void **>(&oldFireOnPostRender)},
@@ -605,14 +616,15 @@ void resolveFunctions() {
     addrLocalUpdate = resolveGame("PlayerScript", "LocalUpdate", 0);
     addrWeaponUpdate = resolveGame("WeaponScript", "Update", 0);
     addrPlayerLateUpdate = resolveGame("PlayerScript", "LateUpdate", 0);
+    addrPlayerSerialize = resolveGame("PlayerScript", "OnPhotonSerializeView", 2);
     addrEnemyLateUpdate = resolveGame("EnemyScript", "LateUpdate", 0);
     addrBotUpdate = resolveGame("BotScript", "Update", 0);
     addrFindObjectsOfType = resolveCore("Object", "FindObjectsOfType", 1);
     miFindObjectsOfType = resolveCoreInfo("Object", "FindObjectsOfType", 1);
     klassPlayerScript = Il2CppGetClassType(kGameImage, "", "PlayerScript");
     klassEnemyScript = Il2CppGetClassType(kGameImage, "", "EnemyScript");
-    FBLOG("scene enum find=%p info=%p psClass=%p enemyClass=%p",
-          addrFindObjectsOfType, miFindObjectsOfType, klassPlayerScript, klassEnemyScript);
+    FBLOG("scene enum find=%p info=%p psClass=%p enemyClass=%p serialize=%p",
+          addrFindObjectsOfType, miFindObjectsOfType, klassPlayerScript, klassEnemyScript, addrPlayerSerialize);
     addrFireOnPostRender = resolveCore("Camera", "FireOnPostRender", 1);
     addrCameraGetFieldOfView = resolveCore("Camera", "get_fieldOfView", 0);
     addrCCMove = resolvePhysics("CharacterController", "Move", 1);
@@ -841,6 +853,10 @@ void refreshScenePlayers() {
     }
     lastRefresh = now;
     if (addrFindObjectsOfType == nullptr || miFindObjectsOfType == nullptr) {
+        static std::atomic<int> missLog{0};
+        if (missLog.fetch_add(1) == 0) {
+            FBLOG("scene refresh skipped find=%p info=%p", addrFindObjectsOfType, miFindObjectsOfType);
+        }
         return;
     }
     using FindObjectsFn = Il2CppArray<void *> *(*)(void *, const MethodInfo *);
@@ -1559,7 +1575,30 @@ void playerLateUpdate(void *instance, const MethodInfo *method) {
     if (oldPlayerLateUpdate != nullptr) {
         oldPlayerLateUpdate(instance, method);
     }
+    if (instance != nullptr) {
+        if (isLocal(instance) && gLocalPlayer == nullptr) {
+            gLocalPlayer = instance;
+        }
+        registerPlayer(instance);
+    }
     applySpinAndGiant(instance, nullptr);
+}
+
+void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info) {
+    if (oldPlayerSerialize != nullptr) {
+        oldPlayerSerialize(instance, stream, info);
+    }
+    if (instance == nullptr) {
+        return;
+    }
+    if (isLocal(instance)) {
+        if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
+            gPlayerList.clear();
+            gEnemyEntities.clear();
+        }
+        gLocalPlayer = instance;
+    }
+    registerPlayer(instance);
 }
 
 void enemyLateUpdate(void *instance, const MethodInfo *method) {
@@ -2310,11 +2349,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureEsp:
             gEsp.store(enabled);
-            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookEnemyLate | kHookBot);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookPlayerSerialize | kHookEnemyLate | kHookBot);
             break;
         case FeatureAimbot:
             gAimbot.store(enabled);
-            if (enabled) requestHooks(kHookPlayerUpdate | kHookLocalUpdate | kHookCreateShot | kHookEnemyLate | kHookBot);
+            if (enabled) requestHooks(kHookPlayerUpdate | kHookLocalUpdate | kHookPlayerSerialize | kHookCreateShot | kHookEnemyLate | kHookBot);
             break;
         case FeatureRapidFire:
             gRapidFire.store(enabled);
@@ -2364,7 +2403,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureTeleKill:
             gTeleKill.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookWeaponUpdate | kHookPlayerUpdate);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookWeaponUpdate | kHookPlayerUpdate | kHookPlayerSerialize);
             break;
         case FeatureUnderground:
             gUnderground.store(enabled);
@@ -2372,7 +2411,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureAutoFireAim:
             gAutoFireAim.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerUpdate);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerUpdate | kHookPlayerSerialize);
             break;
         case FeatureKillfeedSpoofer:
             gKillfeedSpoofer.store(enabled);
@@ -2449,7 +2488,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
                 case FeatureLineOrigin: gLineOrigin.store(value); break;
                 default: break;
             }
-            requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookEnemyLate | kHookBot);
+            requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookPlayerSerialize | kHookEnemyLate | kHookBot);
             break;
         case FeatureRadarRange:
             gRadarRange.store(value > 0 ? static_cast<float>(value) : 100.0f);
@@ -2470,7 +2509,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureEspTeammates:
             gEspTeammates.store(enabled);
-            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookEnemyLate | kHookBot);
+            if (enabled) requestHooks(kHookFire | kHookPlayerUpdate | kHookLocalUpdate | kHookPlayerSerialize | kHookEnemyLate | kHookBot);
             break;
         case FeatureAimFovCircle:
             gAimFovCircle.store(enabled);
@@ -2478,7 +2517,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureAimSmoothing:
             gAimSmoothing.store(value > 0 ? value : 1);
-            if (value > 1) requestHooks(kHookPlayerUpdate | kHookLocalUpdate | kHookEnemyLate | kHookBot);
+            if (value > 1) requestHooks(kHookPlayerUpdate | kHookLocalUpdate | kHookPlayerSerialize | kHookEnemyLate | kHookBot);
             break;
         case FeatureCrosshair:
             gCrosshair.store(enabled);
