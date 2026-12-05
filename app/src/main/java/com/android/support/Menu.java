@@ -118,7 +118,7 @@ public class Menu {
     final String[] CATEGORIES = {"COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"};
     final int[][] CATEGORY_INDEXES = {
             {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8},
-            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 50},
+            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50},
             {1, 2, 3, 4, 12, 13, 9},
             {7, 32, 6, 15, 17, 16, 5, 25, 33},
             {0, 14, 23, 28, 24, 20, 21, 18, 19},
@@ -802,6 +802,9 @@ public class Menu {
                     TextView(linearLayout, strSplit[1]);
                     Spinner(linearLayout, zc02, strSplit[1], strSplit[2]);
                     break;
+                case "ColorPicker":
+                    ColorPicker(linearLayout, zc02, strSplit[1]);
+                    break;
                 case "InputText":
                     InputText(linearLayout, zc02, strSplit[1]);
                     break;
@@ -937,6 +940,134 @@ public class Menu {
         linearLayout.addView(seekBar);
 
         zc20.addView(linearLayout, rowParams());
+    }
+
+    private void ColorPicker(LinearLayout zc20, final int zc02, final String zc03) {
+        CodeGuard.q9();
+        CodeGuard.touch();
+        int stored = Preferences.with(getContext).readInt(zc02);
+        int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
+        if (stored != 0) {
+            Preferences.changeFeatureInt(zc03, zc02, stored);
+        }
+
+        LinearLayout row = new LinearLayout(getContext);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(9), dp(12), dp(9));
+        row.setBackground(cardBackground());
+
+        TextView label = new TextView(getContext);
+        label.setText(zc03);
+        label.setTextColor(TEXT_COLOR_2);
+        label.setTextSize(13.5f);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+
+        final View swatch = new View(getContext);
+        swatch.setBackground(colorSwatch(initial));
+        row.addView(swatch, new LinearLayout.LayoutParams(dp(28), dp(28)));
+
+        row.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                CodeGuard.q9();
+                CodeGuard.touch();
+                showColorDialog(zc02, zc03, swatch);
+            }
+        });
+
+        zc20.addView(row, rowParams());
+    }
+
+    private GradientDrawable colorSwatch(int rgb) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(0xFF000000 | (rgb & 0xFFFFFF));
+        drawable.setCornerRadius(dp(6));
+        drawable.setStroke(dp(1), ACCENT);
+        return drawable;
+    }
+
+    private void applyColorPreview(TextView preview, int[] rgb) {
+        if (preview == null || rgb == null) return;
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(0xFF000000 | ((rgb[0] << 16) | (rgb[1] << 8) | rgb[2]));
+        drawable.setCornerRadius(dp(10));
+        preview.setBackground(drawable);
+    }
+
+    private void showColorDialog(final int featureId, final String featureName, final View swatch) {
+        CodeGuard.q9();
+        CodeGuard.touch();
+        int stored = Preferences.with(getContext).readInt(featureId);
+        int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
+        final int[] rgb = {(initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF};
+
+        LinearLayout content = new LinearLayout(getContext);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(16), dp(16), dp(16));
+
+        final TextView preview = new TextView(getContext);
+        content.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(52)));
+
+        String[] names = {"R", "G", "B"};
+        for (int i = 0; i < 3; i++) {
+            LinearLayout line = new LinearLayout(getContext);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(0, dp(8), 0, 0);
+
+            TextView name = new TextView(getContext);
+            name.setText(names[i]);
+            name.setTextColor(TEXT_COLOR_2);
+            name.setTextSize(13f);
+            line.addView(name, new LinearLayout.LayoutParams(dp(28), WRAP_CONTENT));
+
+            SeekBar bar = new SeekBar(getContext);
+            bar.setMax(255);
+            bar.setProgress(rgb[i]);
+            styleSeekBar(bar);
+            final int channel = i;
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
+
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                }
+
+                public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
+                    rgb[channel] = value;
+                    applyColorPreview(preview, rgb);
+                }
+            });
+            line.addView(bar, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+
+            content.addView(line);
+        }
+        applyColorPreview(preview, rgb);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(getContext);
+        builder.setTitle(featureName);
+        builder.setView(content);
+        builder.setPositiveButton("Apply", new DialogInterface.OnClickListener() {
+            public void onClick(DialogInterface dialog, int which) {
+                CodeGuard.q9();
+                CodeGuard.touch();
+                int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+                Preferences.changeFeatureInt(featureName, featureId, 0x01000000 | packed);
+                if (swatch != null) {
+                    swatch.setBackground(colorSwatch(packed));
+                }
+            }
+        });
+        builder.setNegativeButton("Cancel", null);
+        if (overlayRequired) {
+            AlertDialog dialog = builder.create();
+            dialog.getWindow().setType(Build.VERSION.SDK_INT >= 26 ? 2038 : 2002);
+            dialog.show();
+        } else {
+            builder.show();
+        }
     }
 
     private void Button(LinearLayout zc20, final int zc02, final String zc03) {

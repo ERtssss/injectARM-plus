@@ -182,6 +182,7 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
             OBFUSCATE("Toggle_FPS counter"),
             OBFUSCATE("Toggle_Watermark"),
             OBFUSCATE("SeekBar_Camera FOV_0_120"),
+            OBFUSCATE("ColorPicker_ESP color"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),

@@ -88,7 +88,8 @@ enum FeatureId {
     FeatureFpsCounter = 59,
     FeatureWatermark = 60,
     FeatureFovChanger = 61,
-    FeatureCount = 62,
+    FeatureEspColor = 62,
+    FeatureCount = 63,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -194,6 +195,9 @@ std::atomic<bool> gCrosshair(false);
 std::atomic<bool> gFpsCounter(false);
 std::atomic<bool> gWatermark(false);
 std::atomic<int> gFovChanger(0);
+std::atomic<float> gEspColorR(0.0f);
+std::atomic<float> gEspColorG(1.0f);
+std::atomic<float> gEspColorB(1.0f);
 
 struct Vec3 {
     float x;
@@ -1653,7 +1657,8 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), miGlLoadPixelMatrix);
     float phase = std::chrono::duration_cast<std::chrono::duration<float>>(
             std::chrono::steady_clock::now().time_since_epoch()).count() * 2.0f;
-    FeatureColor baseColor = gChams.load() ? rainbowColor(phase) : FeatureColor{0.0f, 1.0f, 1.0f, 1.0f};
+    FeatureColor baseColor = gChams.load() ? rainbowColor(phase) :
+            FeatureColor{gEspColorR.load(), gEspColorG.load(), gEspColorB.load(), 1.0f};
     float originX = 0.0f;
     float originY = 0.0f;
     lineOriginPoint(gLineOrigin.load(), width, height, originX, originY);
@@ -1813,7 +1818,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
         if (!entry.visible) {
             continue;
         }
-        FeatureColor textColor = gChams.load() ? rainbowColor(phase + entry.distance * 0.05f) : FeatureColor{0.9f, 0.95f, 1.0f, 1.0f};
+        FeatureColor textColor = gChams.load() ? rainbowColor(phase + entry.distance * 0.05f) : baseColor;
         float textHalf = (entry.head.y - entry.feet.y) * 0.18f;
         if (textHalf < 4.0f) textHalf = 4.0f;
         if (textHalf > 60.0f) textHalf = 60.0f;
@@ -2490,6 +2495,15 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureFovChanger:
             gFovChanger.store(value > 0 ? value : 0);
             if (value > 0) requestHooks(kHookCameraFov | kHookFire);
+            break;
+        case FeatureEspColor:
+            if (value != 0) {
+                int packed = value & 0xFFFFFF;
+                gEspColorR.store(static_cast<float>((packed >> 16) & 0xFF) / 255.0f);
+                gEspColorG.store(static_cast<float>((packed >> 8) & 0xFF) / 255.0f);
+                gEspColorB.store(static_cast<float>(packed & 0xFF) / 255.0f);
+                requestHooks(kHookFire);
+            }
             break;
     }
 }
