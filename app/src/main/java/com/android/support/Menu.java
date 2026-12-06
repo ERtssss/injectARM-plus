@@ -75,38 +75,38 @@ public class Menu {
     //********** Here you can easly change the zc42 appearance **********//
 
     //region Variable
-    public static final String TAG = CodeGuard.y(new int[]{0x002d,0x004f,0x0044,0x003f,0x002d,0x0045,0x004e,0x0055}); //Tag for logcat
+    public static final String TAG = "Mod_Menu"; //Tag for logcat
 
-    int TEXT_COLOR = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0025,0x0021,0x0026,0x0017,0x0026,0x0026}));
-    int TEXT_COLOR_2 = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026}));
-    int TEXT_MUTED = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0018,0x0026,0x0021,0x0015,0x0022,0x0023}));
-    int MENU_BG_COLOR = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0014,0x0024,0x0010,0x0022,0x0010,0x0025,0x0011,0x0013})); //#AARRGGBB - scrim over the snow
-    int MENU_FEATURE_BG_COLOR = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0010,0x0010,0x0010,0x0010,0x0010,0x0010,0x0010,0x0010})); //Transparent, the snow is the background
-    int MENU_WIDTH = 372;
-    int MENU_HEIGHT = 210;
+    int TEXT_COLOR = Color.parseColor("#ECF8FF");
+    int TEXT_COLOR_2 = Color.parseColor("#FFFFFFFF");
+    int TEXT_MUTED = Color.parseColor("#9AB7CE");
+    int MENU_BG_COLOR = Color.parseColor("#33080F16"); //#AARRGGBB - scrim over the background
+    int MENU_FEATURE_BG_COLOR = Color.parseColor("#00000000"); //Transparent
+    int MENU_WIDTH = 382;
+    int MENU_HEIGHT = 220;
     int POS_X = 8;
     int POS_Y = 100;
 
-    int MENU_CORNER = 18;
-    int ICON_SIZE = 45; //Change both zc77 and zc78 of image
-    float ICON_ALPHA = 1f; //Transparent
-    int OPEN_BTN_SIZE = 66; //Square zc19 (in dp)
-    int OPEN_BTN_COLOR = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0010,0x0010,0x0024,0x0011,0x0010,0x0011,0x0014}));
-    int OPEN_BTN_BORDER = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0014,0x0024,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026}));
-    int OPEN_BTN_TEXT = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0024,0x0023,0x0026,0x0012,0x0026,0x0026}));
-    int ACCENT = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026}));
-    int ACCENT_2 = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0013,0x0025,0x0018,0x0026,0x0024,0x0010}));
-    int ACCENT_DIM = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0014,0x0024,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026}));
-    int ROW_BG = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0022,0x0013,0x0011,0x0016,0x0011,0x0023,0x0012,0x0014}));
-    int ROW_BG_PRESSED = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0025,0x0010,0x0012,0x0014,0x0012,0x0026,0x0013,0x0022}));
-    int ROW_BORDER = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0011,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026}));
-    int PANEL_BORDER = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0013,0x0013,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026}));
-    String MENU_TITLE = CodeGuard.y(new int[]{0x0026,0x0032,0x002f,0x0033,0x0034,0x0000,0x002d,0x0025,0x002e,0x0035});
-    String MENU_SUBTITLE = "By Saalpa • <b>frost</b> edition • v4.0";
-    int BtnON = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0011,0x0042,0x0015,0x0045,0x0012,0x0010}));
-    int BtnOFF = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0017,0x0046,0x0010,0x0010,0x0010,0x0010}));
-    int CheckBoxColor = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026}));
-    int RadioColor = Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026}));
+    int MENU_CORNER = 26;
+    int ICON_SIZE = 45;
+    float ICON_ALPHA = 1f;
+    int OPEN_BTN_SIZE = 68;
+    int OPEN_BTN_COLOR = Color.parseColor("#CC0B1A24");
+    int OPEN_BTN_BORDER = Color.parseColor("#8077E6FF");
+    int OPEN_BTN_TEXT = Color.parseColor("#FFE9FBFF");
+    int ACCENT = Color.parseColor("#6FE3FF");
+    int ACCENT_2 = Color.parseColor("#7A7CFF");
+    int ACCENT_DIM = Color.parseColor("#556FE3FF");
+    int ROW_BG = Color.parseColor("#3D14212D");
+    int ROW_BG_PRESSED = Color.parseColor("#66203345");
+    int ROW_BORDER = Color.parseColor("#33AEEBFF");
+    int PANEL_BORDER = Color.parseColor("#55AEEBFF");
+    String MENU_TITLE = "LIQUID MENU";
+    String MENU_SUBTITLE = "injectARM+ • <b>liquid</b> build";
+    int BtnON = Color.parseColor("#2EE59D");
+    int BtnOFF = Color.parseColor("#4A2730");
+    int CheckBoxColor = Color.parseColor("#6FE3FF");
+    int RadioColor = Color.parseColor("#6FE3FF");
     //********************************************************************//
 
     RelativeLayout mCollapsed, mRootContainer;
@@ -188,11 +188,8 @@ public class Menu {
     //Here we write the code for our Menu
     // Reference: https://www.androidhive.info/2016/11/android-floating-widget-like-facebook-chat-head/
     public Menu(Context zc01) {
-        CodeGuard.q9();
-
-        getContext = zc01;
-        CodeGuard.touch();
-        Preferences.zc01 = zc01;
+getContext = zc01;
+Preferences.zc01 = zc01;
         Preferences.context = zc01;
         rootFrame = new FrameLayout(zc01); // Global markup
         rootFrame.setOnTouchListener(onTouchListener());
@@ -219,7 +216,7 @@ public class Menu {
         openButton.setIncludeFontPadding(false);
         openButton.setLineSpacing(0f, 0.9f);
         openButton.setLetterSpacing(0.1f);
-        SpannableString openText = new SpannableString("❄\nOPEN");
+        SpannableString openText = new SpannableString("◉\nOPEN");
         openText.setSpan(new ForegroundColorSpan(ACCENT), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         openText.setSpan(new RelativeSizeSpan(1.6f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         openText.setSpan(new ForegroundColorSpan(OPEN_BTN_TEXT), 2, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -227,11 +224,12 @@ public class Menu {
         openText.setSpan(new StyleSpan(Typeface.BOLD), 2, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         openButton.setText(openText);
         GradientDrawable openOuter = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{ACCENT, ACCENT_2, Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0013,0x0013,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026}))});
-        openOuter.setCornerRadius(dp(15));
+                new int[]{ACCENT, ACCENT_2, Color.parseColor("#66FFFFFF")});
+        openOuter.setCornerRadius(dp(22));
+        openOuter.setStroke(dp(1), OPEN_BTN_BORDER);
         GradientDrawable openInner = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0011,0x0023,0x0012,0x0017,0x0013,0x0013})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0010,0x0021,0x0010,0x0025,0x0011,0x0013}))});
-        openInner.setCornerRadius(dp(14));
+                new int[]{Color.parseColor("#CC16222E"), Color.parseColor("#E6091018")});
+        openInner.setCornerRadius(dp(21));
         LayerDrawable gdOpenBtn = new LayerDrawable(new Drawable[]{openOuter, openInner});
         gdOpenBtn.setLayerInset(1, dp(1), dp(1), dp(1), dp(1));
         openButton.setBackground(gdOpenBtn);
@@ -248,7 +246,7 @@ public class Menu {
         titleText.setOrientation(LinearLayout.VERTICAL);
         titleText.setPadding(dp(12), dp(12), dp(12), dp(2));
         GradientDrawable headerBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0013,0x0024,0x0011,0x0016,0x0012,0x0012,0x0012,0x0025})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0010,0x0010,0x0011,0x0012,0x0011,0x0021,0x0012,0x0013}))});
+                new int[]{Color.parseColor("#3D16222E"), Color.parseColor("#00121A23")});
         headerBg.setCornerRadii(new float[]{
                 0f, 0f,
                 dp(MENU_CORNER), dp(MENU_CORNER),
@@ -261,8 +259,8 @@ public class Menu {
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView logo = new TextView(zc01);
-        logo.setText("❄");
-        logo.setTextColor(Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0010,0x0018,0x0011,0x0012,0x0011,0x0021})));
+        logo.setText("◉");
+        logo.setTextColor(Color.parseColor("#FF08121A"));
         logo.setTextSize(17f);
         logo.setGravity(Gravity.CENTER);
         GradientDrawable badge = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -283,7 +281,7 @@ public class Menu {
         titleRow.addView(zc61, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
         TextView chip = new TextView(zc01);
-        chip.setText(CodeGuard.y(new int[]{0x0056,0x0014,0x000e,0x0010}));
+        chip.setText("v4.0");
         chip.setTextColor(ACCENT);
         chip.setTextSize(9.5f);
         chip.setGravity(Gravity.CENTER);
@@ -300,7 +298,7 @@ public class Menu {
         closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         closeBtn.setGravity(Gravity.CENTER);
         GradientDrawable closeBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0016,0x0016,0x0011,0x0016,0x0011,0x0025,0x0012,0x0017})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0019,0x0019,0x0010,0x0023,0x0011,0x0011,0x0011,0x0017}))});
+                new int[]{Color.parseColor("#66161E27"), Color.parseColor("#990C1117")});
         closeBg.setCornerRadius(dp(13));
         closeBg.setStroke(dp(1), ACCENT_DIM);
         closeBtn.setBackground(closeBg);
@@ -309,9 +307,7 @@ public class Menu {
         closeBtn.setLayoutParams(closeParams);
         closeBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View zc11) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                closeMenu();
+closeMenu();
             }
         });
         titleRow.addView(closeBtn);
@@ -360,7 +356,7 @@ public class Menu {
         sideNav = new LinearLayout(zc01);
         sideNav.setOrientation(LinearLayout.VERTICAL);
         sideNav.setPadding(dp(6), dp(8), dp(6), dp(8));
-        sideNav.setBackgroundColor(Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0010,0x0024,0x0011,0x0015,0x0011,0x0024})));
+        sideNav.setBackgroundColor(Color.parseColor("#0D151D"));
 
         for (int i = 0; i < CATEGORIES.length; i++) {
             final int categoryIndex = i;
@@ -373,9 +369,7 @@ public class Menu {
             zc19.setTypeface(Typeface.DEFAULT_BOLD);
             zc19.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View zc11) {
-                    CodeGuard.q9();
-                    CodeGuard.touch();
-                    selectCategory(categoryIndex);
+selectCategory(categoryIndex);
                 }
             });
             LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
@@ -385,7 +379,7 @@ public class Menu {
         }
 
         View navDivider = new View(zc01);
-        navDivider.setBackgroundColor(Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0012,0x0014,0x0013,0x0013,0x0014,0x0010})));
+        navDivider.setBackgroundColor(Color.parseColor("#243340"));
 
         contentColumn = new LinearLayout(zc01);
         contentColumn.setOrientation(LinearLayout.VERTICAL);
@@ -432,9 +426,7 @@ public class Menu {
     }
 
     public void ShowMenu() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        rootFrame.addView(mRootContainer);
+rootFrame.addView(mRootContainer);
 
         final Handler handler = new Handler();
         handler.postDelayed(new Runnable() {
@@ -442,16 +434,14 @@ public class Menu {
 
             @Override
             public void run() {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                //If the save preferences is enabled, it will check if game lib is loaded before starting zc42
+//If the save preferences is enabled, it will check if game lib is loaded before starting zc42
                 //Comment the if-else code zc68 except startService if you want to run the app and test preferences
                 if (Preferences.loadPref && !IsGameLibLoaded() && !stopChecking) {
                     if (!viewLoaded) {
                         mods = new LinearLayout(getContext);
                         mods.setOrientation(LinearLayout.VERTICAL);
-                        Category(mods, CodeGuard.y(new int[]{0x0033,0x0041,0x0056,0x0045,0x0000,0x0050,0x0052,0x0045,0x0046,0x0045,0x0052,0x0045,0x004e,0x0043,0x0045,0x0053,0x0000,0x0057,0x0041,0x0053,0x0000,0x0042,0x0045,0x0045,0x004e,0x0000,0x0045,0x004e,0x0041,0x0042,0x004c,0x0045,0x0044,0x000e,0x0000,0x0037,0x0041,0x0049,0x0054,0x0049,0x004e,0x0047,0x0000,0x0046,0x004f,0x0052,0x0000,0x0047,0x0041,0x004d,0x0045,0x0000,0x004c,0x0049,0x0042,0x0000,0x0054,0x004f,0x0000,0x0042,0x0045,0x0000,0x004c,0x004f,0x0041,0x0044,0x0045,0x0044,0x000e,0x000e,0x000e,0x000a,0x000a,0x0026,0x004f,0x0052,0x0043,0x0045,0x0000,0x004c,0x004f,0x0041,0x0044,0x0000,0x004d,0x0045,0x004e,0x0055,0x0000,0x004d,0x0041,0x0059,0x0000,0x004e,0x004f,0x0054,0x0000,0x0041,0x0050,0x0050,0x004c,0x0059,0x0000,0x004d,0x004f,0x0044,0x0053,0x0000,0x0049,0x004e,0x0053,0x0054,0x0041,0x004e,0x0054,0x004c,0x0059,0x000e,0x0000,0x0039,0x004f,0x0055,0x0000,0x0057,0x004f,0x0055,0x004c,0x0044,0x0000,0x004e,0x0045,0x0045,0x0044,0x0000,0x0054,0x004f,0x0000,0x0052,0x0045,0x0041,0x0043,0x0054,0x0049,0x0056,0x0041,0x0054,0x0045,0x0000,0x0054,0x0048,0x0045,0x004d,0x0000,0x0041,0x0047,0x0041,0x0049,0x004e}));
-                        Button(mods, -100, CodeGuard.y(new int[]{0x0026,0x004f,0x0052,0x0043,0x0045,0x0000,0x004c,0x004f,0x0041,0x0044,0x0000,0x004d,0x0045,0x004e,0x0055}));
+                        Category(mods, "Save preferences was been enabled. Waiting for game lib to be loaded...**Force load menu may not apply mods instantly. You would need to reactivate them again");
+                        Button(mods, -100, "Force load menu");
                         Button(mods, -200, "Logs");
                         showFeatureView(mods);
                         viewLoaded = true;
@@ -468,9 +458,7 @@ public class Menu {
 
     @SuppressLint("WrongConstant")
     public void SetWindowManagerWindowService() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        //Variable to check later if the phone supports Draw over other apps permission
+//Variable to check later if the phone supports Draw over other apps permission
         int iparams = Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O ? 2038 : 2002;
         vmParams = new WindowManager.LayoutParams(
                 WRAP_CONTENT,
@@ -491,9 +479,7 @@ public class Menu {
 
     @SuppressLint("WrongConstant")
     public void SetWindowManagerActivity() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        vmParams = new WindowManager.LayoutParams(
+vmParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 POS_X,//initialX
@@ -514,18 +500,14 @@ public class Menu {
     }
 
     private View.OnTouchListener onTouchListener() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        return new View.OnTouchListener() {
+return new View.OnTouchListener() {
             final View collapsedView = mCollapsed;
             final View expandedView = mExpanded;
             private float initialTouchX, initialTouchY;
             private int initialX, initialY;
 
             public boolean onTouch(View zc11, MotionEvent motionEvent) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                switch (motionEvent.getAction()) {
+switch (motionEvent.getAction()) {
                     case MotionEvent.ACTION_DOWN:
                         initialX = vmParams.x;
                         initialY = vmParams.y;
@@ -565,9 +547,7 @@ public class Menu {
 
     //********** Opening animation of the mod zc42 **********
     private void openMenu() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (animating) return;
+if (animating) return;
         animating = true;
         menuOpen = true;
         stopPulse();
@@ -599,9 +579,7 @@ public class Menu {
                 .withEndAction(new Runnable() {
                     @Override
                     public void run() {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        mCollapsed.setVisibility(View.GONE);
+mCollapsed.setVisibility(View.GONE);
                         mCollapsed.setAlpha(ICON_ALPHA);
                         mCollapsed.setScaleX(1f);
                         mCollapsed.setScaleY(1f);
@@ -621,9 +599,7 @@ public class Menu {
                 .withEndAction(new Runnable() {
                     @Override
                     public void run() {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        animating = false;
+animating = false;
                     }
                 })
                 .start();
@@ -632,18 +608,14 @@ public class Menu {
         mExpandedContainer.postDelayed(new Runnable() {
             @Override
             public void run() {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                animateSnow(1f, 1.45f, 1f, 520);
+animateSnow(1f, 1.45f, 1f, 520);
             }
         }, 140);
     }
 
     //********** Closing animation of the mod zc42 **********
     private void closeMenu() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (animating) return;
+if (animating) return;
         animating = true;
         menuOpen = false;
 
@@ -679,9 +651,7 @@ public class Menu {
                 .withEndAction(new Runnable() {
                     @Override
                     public void run() {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        mExpandedContainer.setVisibility(View.GONE);
+mExpandedContainer.setVisibility(View.GONE);
                         mExpandedContainer.setAlpha(1f);
                         mExpandedContainer.setScaleX(1f);
                         mExpandedContainer.setScaleY(1f);
@@ -697,9 +667,7 @@ public class Menu {
                                 .withEndAction(new Runnable() {
                                     @Override
                                     public void run() {
-                                        CodeGuard.q9();
-                                        CodeGuard.touch();
-                                        animating = false;
+animating = false;
                                         startPulse();
                                     }
                                 })
@@ -713,16 +681,14 @@ public class Menu {
 
     //Snow falls faster and closer while the zc42 opens
     private void animateSnow(float from, float peak, float to, long duration) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (mExpandedContainer == null) return;
+if (mExpandedContainer == null) return;
 
-        ObjectAnimator zoom = ObjectAnimator.ofFloat(mExpandedContainer, CodeGuard.y(new int[]{0x005a,0x004f,0x004f,0x004d}), from, peak, to);
+        ObjectAnimator zoom = ObjectAnimator.ofFloat(mExpandedContainer, "zoom", from, peak, to);
         zoom.setDuration(duration);
         zoom.setInterpolator(new DecelerateInterpolator());
         zoom.start();
 
-        ObjectAnimator zc79 = ObjectAnimator.ofFloat(mExpandedContainer, CodeGuard.y(new int[]{0x0053,0x0050,0x0045,0x0045,0x0044,0x0033,0x0043,0x0041,0x004c,0x0045}), 1f, 3.5f, 1f);
+        ObjectAnimator zc79 = ObjectAnimator.ofFloat(mExpandedContainer, "speedScale", 1f, 3.5f, 1f);
         zc79.setDuration(duration);
         zc79.setInterpolator(new DecelerateInterpolator());
         zc79.start();
@@ -730,11 +696,9 @@ public class Menu {
 
     //Soft breathing effect of the OPEN zc19
     private void startPulse() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        stopPulse();
+stopPulse();
         if (openButton == null) return;
-        pulseAnimator = ObjectAnimator.ofFloat(openButton, CodeGuard.y(new int[]{0x0041,0x004c,0x0050,0x0048,0x0041}), 0.6f, 1f);
+        pulseAnimator = ObjectAnimator.ofFloat(openButton, "alpha", 0.6f, 1f);
         pulseAnimator.setDuration(1100);
         pulseAnimator.setRepeatMode(ObjectAnimator.REVERSE);
         pulseAnimator.setRepeatCount(ObjectAnimator.INFINITE);
@@ -742,49 +706,43 @@ public class Menu {
     }
 
     private void stopPulse() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (pulseAnimator != null) {
+if (pulseAnimator != null) {
             pulseAnimator.cancel();
             pulseAnimator = null;
         }
     }
 
     private void featureList(String[] listFT, LinearLayout linearLayout) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        //Currently looks messy right now. Let me know if you have improvements
+//Currently looks messy right now. Let me know if you have improvements
         int zc02, subFeat = 0;
         LinearLayout llBak = linearLayout;
-        if (!CodeGuard.t(0x2a11, 0x2a10)) return;
-
-        for (int i = 0; i < listFT.length; i++) {
+for (int i = 0; i < listFT.length; i++) {
             boolean zc36 = false;
-            //Log.i(CodeGuard.y(new int[]{0x0046,0x0045,0x0041,0x0054,0x0055,0x0052,0x0045,0x002c,0x0049,0x0053,0x0054}), listFT[i]);
+            //Log.i("featureList", listFT[i]);
             String zc48 = listFT[i];
-            if (zc48.contains(CodeGuard.y(new int[]{0x003f,0x0034,0x0052,0x0055,0x0045}))) {
+            if (zc48.contains("_True")) {
                 zc36 = true;
-                zc48 = zc48.replaceFirst(CodeGuard.y(new int[]{0x003f,0x0034,0x0052,0x0055,0x0045}), CodeGuard.y(new int[]{}));
+                zc48 = zc48.replaceFirst("_True", "");
             }
 
             linearLayout = llBak;
-            if (zc48.contains(CodeGuard.y(new int[]{0x0023,0x004f,0x004c,0x004c,0x0041,0x0050,0x0053,0x0045,0x0021,0x0044,0x0044,0x003f}))) {
+            if (zc48.contains("CollapseAdd_")) {
                 //if (collapse != null)
                 linearLayout = mCollapse;
-                zc48 = zc48.replaceFirst(CodeGuard.y(new int[]{0x0023,0x004f,0x004c,0x004c,0x0041,0x0050,0x0053,0x0045,0x0021,0x0044,0x0044,0x003f}), CodeGuard.y(new int[]{}));
+                zc48 = zc48.replaceFirst("CollapseAdd_", "");
             }
-            String[] zc72 = zc48.split(CodeGuard.y(new int[]{0x003f}));
+            String[] zc72 = zc48.split("_");
 
             //Assign zc48 number
-            if (TextUtils.isDigitsOnly(zc72[0]) || zc72[0].matches(CodeGuard.y(new int[]{0x000d,0x003b,0x0010,0x000d,0x0019,0x003d,0x000a}))) {
+            if (TextUtils.isDigitsOnly(zc72[0]) || zc72[0].matches("-[0-9]*")) {
                 zc02 = Integer.parseInt(zc72[0]);
-                zc48 = zc48.replaceFirst(zc72[0] + CodeGuard.y(new int[]{0x003f}), CodeGuard.y(new int[]{}));
+                zc48 = zc48.replaceFirst(zc72[0] + "_", "");
                 subFeat++;
             } else {
                 //Subtract zc48 number. We don't want to zc13 ButtonLink, Category, RichTextView and RichWebView
                 zc02 = i - subFeat;
             }
-            String[] strSplit = zc48.split(CodeGuard.y(new int[]{0x003f}));
+            String[] strSplit = zc48.split("_");
             switch (strSplit[0]) {
                 case "Toggle":
                     Switch(linearLayout, zc02, strSplit[1], zc36);
@@ -851,9 +809,7 @@ public class Menu {
     }
 
     private void Switch(LinearLayout zc20, final int zc02, final String zc03, boolean swiOn) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        //Custom zc10: name on the left, ice switch on the right
+//Custom zc10: name on the left, ice switch on the right
         LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
@@ -873,9 +829,7 @@ public class Menu {
         switchR.setChecked(Preferences.loadPrefBool(zc03, zc02, swiOn), false);
         switchR.setOnCheckedChangeListener(new IceSwitch.OnCheckedChangeListener() {
             public void onCheckedChanged(IceSwitch zc11, boolean zc33) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                Preferences.changeFeatureBool(zc03, zc02, zc33);
+Preferences.changeFeatureBool(zc03, zc02, zc33);
                 switch (zc02) {
                     case -1: //Save perferences
                         Preferences.with(getContext).writeBoolean(-1, zc33);
@@ -895,9 +849,7 @@ public class Menu {
     }
 
     private void SeekBar(LinearLayout zc20, final int zc02, final String zc03, final int min, int max) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        int loadedProg = Preferences.loadPrefInt(zc03, zc02);
+int loadedProg = Preferences.loadPrefInt(zc03, zc02);
         LinearLayout linearLayout = new LinearLayout(getContext);
         linearLayout.setPadding(dp(12), dp(9), dp(12), dp(9));
         linearLayout.setOrientation(LinearLayout.VERTICAL);
@@ -905,7 +857,7 @@ public class Menu {
         linearLayout.setBackground(cardBackground());
 
         final TextView zc21 = new TextView(getContext);
-        zc21.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + ((loadedProg == 0) ? min : loadedProg) + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+        zc21.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + ((loadedProg == 0) ? min : loadedProg) + "</font>"));
         zc21.setTextColor(TEXT_COLOR_2);
         zc21.setTextSize(13f);
 
@@ -918,22 +870,16 @@ public class Menu {
         styleSeekBar(seekBar);
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onStartTrackingTouch(SeekBar seekBar) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-            }
+}
 
             public void onStopTrackingTouch(SeekBar seekBar) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-            }
+}
 
             public void onProgressChanged(SeekBar seekBar, int i, boolean z) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                //if progress is greater than minimum, don't go below. Else, set progress
+//if progress is greater than minimum, don't go below. Else, set progress
                 seekBar.setProgress(i < min ? min : i);
                 Preferences.changeFeatureInt(zc03, zc02, i < min ? min : i);
-                zc21.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + (i < min ? min : i) + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+                zc21.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + (i < min ? min : i) + "</font>"));
             }
         });
         linearLayout.addView(zc21);
@@ -943,9 +889,7 @@ public class Menu {
     }
 
     private void ColorPicker(LinearLayout zc20, final int zc02, final String zc03) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        int stored = Preferences.with(getContext).readInt(zc02);
+int stored = Preferences.with(getContext).readInt(zc02);
         int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
         if (stored != 0) {
             Preferences.changeFeatureInt(zc03, zc02, stored);
@@ -971,9 +915,7 @@ public class Menu {
 
         row.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                showColorDialog(zc02, zc03, swatch);
+showColorDialog(zc02, zc03, swatch);
             }
         });
 
@@ -997,9 +939,7 @@ public class Menu {
     }
 
     private void showColorDialog(final int featureId, final String featureName, final View swatch) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        int stored = Preferences.with(getContext).readInt(featureId);
+int stored = Preferences.with(getContext).readInt(featureId);
         int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
         final int[] rgb = {(initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF};
 
@@ -1051,9 +991,7 @@ public class Menu {
         builder.setView(content);
         builder.setPositiveButton("Apply", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int which) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
                 Preferences.changeFeatureInt(featureName, featureId, 0x01000000 | packed);
                 if (swatch != null) {
                     swatch.setBackground(colorSwatch(packed));
@@ -1071,9 +1009,7 @@ public class Menu {
     }
 
     private void Button(LinearLayout zc20, final int zc02, final String zc03) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        LinearLayout zc10 = new LinearLayout(getContext);
+LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
         zc10.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1089,9 +1025,7 @@ public class Menu {
 
         zc10.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                switch (zc02) {
+switch (zc02) {
                     case -5:
                         selectCategory(3);
                         break;
@@ -1114,9 +1048,7 @@ public class Menu {
 
     //Accent stripe on the left side of a zc10
     private View accentStripe() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        View stripe = new View(getContext);
+View stripe = new View(getContext);
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{ACCENT, ACCENT_2});
         bg.setCornerRadius(dp(2));
@@ -1128,9 +1060,7 @@ public class Menu {
     }
 
     private void ButtonLink(LinearLayout zc20, final String zc03, final String url) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        LinearLayout zc10 = new LinearLayout(getContext);
+LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
         zc10.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1152,9 +1082,7 @@ public class Menu {
 
         zc10.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                Intent zc39 = new Intent(Intent.ACTION_VIEW);
+Intent zc39 = new Intent(Intent.ACTION_VIEW);
                 zc39.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 zc39.setData(Uri.parse(url));
                 getContext.startActivity(zc39);
@@ -1164,9 +1092,7 @@ public class Menu {
     }
 
     private void ButtonOnOff(LinearLayout zc20, final int zc02, String zc03, boolean zc36) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        final LinearLayout zc10 = new LinearLayout(getContext);
+final LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
         zc10.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1176,14 +1102,14 @@ public class Menu {
         zc18.setTextColor(TEXT_COLOR_2);
         zc10.addView(zc18, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
-        final String zc60 = zc03.replace(CodeGuard.y(new int[]{0x002f,0x004e,0x002f,0x0046,0x0046,0x003f}), CodeGuard.y(new int[]{}));
+        final String zc60 = zc03.replace("OnOff_", "");
         boolean zc34 = Preferences.loadPrefBool(zc03, zc02, zc36);
         if (zc34) {
-            zc18.setText(Html.fromHtml(zc60 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e,0x002f,0x002e,0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+            zc18.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>ON</font>"));
             zc10.setBackground(onOffBackground(BtnON));
             zc34 = false;
         } else {
-            zc18.setText(Html.fromHtml(zc60 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0018,0x0026,0x0021,0x0015,0x0022,0x0023,0x0007,0x001e,0x002f,0x0026,0x0026,0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+            zc18.setText(Html.fromHtml(zc60 + ": <font color='#8FA5BC'>OFF</font>"));
             zc10.setBackground(onOffBackground(BtnOFF));
             zc34 = true;
         }
@@ -1192,15 +1118,13 @@ public class Menu {
             boolean zc34 = finalIsOn;
 
             public void onClick(View v) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                Preferences.changeFeatureBool(zc60, zc02, zc34);
+Preferences.changeFeatureBool(zc60, zc02, zc34);
                 if (zc34) {
-                    zc18.setText(Html.fromHtml(zc60 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e,0x002f,0x002e,0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+                    zc18.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>ON</font>"));
                     zc10.setBackground(onOffBackground(BtnON));
                     zc34 = false;
                 } else {
-                    zc18.setText(Html.fromHtml(zc60 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0018,0x0026,0x0021,0x0015,0x0022,0x0023,0x0007,0x001e,0x002f,0x0026,0x0026,0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+                    zc18.setText(Html.fromHtml(zc60 + ": <font color='#8FA5BC'>OFF</font>"));
                     zc10.setBackground(onOffBackground(BtnOFF));
                     zc34 = true;
                 }
@@ -1210,10 +1134,8 @@ public class Menu {
     }
 
     private void Spinner(LinearLayout zc20, final int zc02, final String zc03, final String zc22) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        Log.d(TAG, CodeGuard.y(new int[]{0x0053,0x0050,0x0049,0x004e,0x004e,0x0045,0x0052,0x0000}) + zc02 + CodeGuard.y(new int[]{0x0000}) + zc03 + CodeGuard.y(new int[]{0x0000}) + zc22);
-        final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(CodeGuard.y(new int[]{0x000c}))));
+Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
+        final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
 
         // Create another LinearLayout as a workaround to use it as a background
         // to keep the down arrow symbol. No arrow symbol if setBackgroundColor set
@@ -1242,28 +1164,22 @@ public class Menu {
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int zc50, long id) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                Preferences.changeFeatureInt(spinner.getSelectedItem().toString(), zc02, zc50);
+Preferences.changeFeatureInt(spinner.getSelectedItem().toString(), zc02, zc50);
                 ((TextView) parentView.getChildAt(0)).setTextColor(TEXT_COLOR_2);
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> zc75) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-            }
+}
         });
         linearLayout2.addView(spinner);
         zc20.addView(linearLayout2, rowParams());
     }
 
     private void InputNum(LinearLayout zc20, final int zc02, final String zc03, final int maxValue) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        final TextView zc19 = new TextView(getContext);
+final TextView zc19 = new TextView(getContext);
         int zc14 = Preferences.loadPrefInt(zc03, zc02);
-        zc19.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + zc14 + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
         zc19.setTextSize(13.5f);
         zc19.setGravity(Gravity.CENTER_VERTICAL);
         zc19.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1272,23 +1188,19 @@ public class Menu {
         zc19.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View zc11) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                AlertDialog.Builder alertName = new AlertDialog.Builder(getContext);
+AlertDialog.Builder alertName = new AlertDialog.Builder(getContext);
                 final EditText editText = new EditText(getContext);
                 if (maxValue != 0)
-                    editText.setHint(CodeGuard.y(new int[]{0x002d,0x0041,0x0058,0x0000,0x0056,0x0041,0x004c,0x0055,0x0045,0x001a,0x0000}) + maxValue);
+                    editText.setHint("Max value: " + maxValue);
                 editText.setInputType(InputType.TYPE_CLASS_NUMBER);
-                editText.setKeyListener(DigitsKeyListener.getInstance(CodeGuard.y(new int[]{0x0010,0x0011,0x0012,0x0013,0x0014,0x0015,0x0016,0x0017,0x0018,0x0019,0x000d})));
+                editText.setKeyListener(DigitsKeyListener.getInstance("0123456789-"));
                 InputFilter[] FilterArray = new InputFilter[1];
                 FilterArray[0] = new InputFilter.LengthFilter(10);
                 editText.setFilters(FilterArray);
                 editText.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                     @Override
                     public void onFocusChange(View v, boolean hasFocus) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
+InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
                         if (hasFocus) {
                             imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, InputMethodManager.HIDE_IMPLICIT_ONLY);
                         } else {
@@ -1298,43 +1210,37 @@ public class Menu {
                 });
                 editText.requestFocus();
 
-                alertName.setTitle(CodeGuard.y(new int[]{0x0029,0x004e,0x0050,0x0055,0x0054,0x0000,0x004e,0x0055,0x004d,0x0042,0x0045,0x0052}));
+                alertName.setTitle("Input number");
                 alertName.setView(editText);
                 LinearLayout zc23 = new LinearLayout(getContext);
                 zc23.setOrientation(LinearLayout.VERTICAL);
                 zc23.addView(editText); // displays the user input bar
                 alertName.setView(zc23);
 
-                alertName.setPositiveButton(CodeGuard.y(new int[]{0x002f,0x002b}), new DialogInterface.OnClickListener() {
+                alertName.setPositiveButton("OK", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        int zc14;
+int zc14;
                         try {
                             String inp = editText.getText().toString();
-                            zc14 = Integer.parseInt(inp.isEmpty() ? CodeGuard.y(new int[]{0x0010}) : inp);
+                            zc14 = Integer.parseInt(inp.isEmpty() ? "0" : inp);
                             if (maxValue != 0 && zc14 >= maxValue)
                                 zc14 = maxValue;
                         } catch (NumberFormatException ex) {
-                            CodeGuard.q9();
-                            CodeGuard.touch();
-                            if (maxValue != 0)
+if (maxValue != 0)
                                 zc14 = maxValue;
                             else
                                 zc14 = Integer.MAX_VALUE;
                         }
 
-                        zc19.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + zc14 + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
                         Preferences.changeFeatureInt(zc03, zc02, zc14);
 editText.setFocusable(false);
                     }
                 });
 
-                alertName.setNegativeButton(CodeGuard.y(new int[]{0x0023,0x0041,0x004e,0x0043,0x0045,0x004c}), new DialogInterface.OnClickListener() {
+                alertName.setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        // dialog.cancel(); // closes dialog
+// dialog.cancel(); // closes dialog
                         InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
                         imm.toggleSoftInput(InputMethodManager.HIDE_IMPLICIT_ONLY, 0);
                     }
@@ -1354,11 +1260,9 @@ editText.setFocusable(false);
     }
 
     private void InputLNum(LinearLayout zc20, final int zc02, final String zc03, final long maxValue) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        final TextView zc19 = new TextView(getContext);
+final TextView zc19 = new TextView(getContext);
         long zc14 = Preferences.loadPrefLong(zc03, zc02);
-        zc19.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + zc14 + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
         zc19.setTextSize(13.5f);
         zc19.setGravity(Gravity.CENTER_VERTICAL);
         zc19.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1367,23 +1271,19 @@ editText.setFocusable(false);
         zc19.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View zc11) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                AlertDialog.Builder alertName = new AlertDialog.Builder(getContext);
+AlertDialog.Builder alertName = new AlertDialog.Builder(getContext);
                 final EditText editText = new EditText(getContext);
                 if (maxValue != 0)
-                    editText.setHint(CodeGuard.y(new int[]{0x002d,0x0041,0x0058,0x0000,0x0056,0x0041,0x004c,0x0055,0x0045,0x001a,0x0000}) + maxValue);
+                    editText.setHint("Max value: " + maxValue);
                 editText.setInputType(InputType.TYPE_CLASS_NUMBER);
-                editText.setKeyListener(DigitsKeyListener.getInstance(CodeGuard.y(new int[]{0x0010,0x0011,0x0012,0x0013,0x0014,0x0015,0x0016,0x0017,0x0018,0x0019,0x000d})));
+                editText.setKeyListener(DigitsKeyListener.getInstance("0123456789-"));
                 InputFilter[] FilterArray = new InputFilter[1];
                 FilterArray[0] = new InputFilter.LengthFilter(20);
                 editText.setFilters(FilterArray);
                 editText.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                     @Override
                     public void onFocusChange(View v, boolean hasFocus) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
+InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
                         if (hasFocus) {
                             imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, InputMethodManager.HIDE_IMPLICIT_ONLY);
                         } else {
@@ -1393,44 +1293,38 @@ editText.setFocusable(false);
                 });
                 editText.requestFocus();
 
-                alertName.setTitle(CodeGuard.y(new int[]{0x0029,0x004e,0x0050,0x0055,0x0054,0x0000,0x004e,0x0055,0x004d,0x0042,0x0045,0x0052}));
+                alertName.setTitle("Input number");
                 alertName.setView(editText);
                 LinearLayout zc23 = new LinearLayout(getContext);
                 zc23.setOrientation(LinearLayout.VERTICAL);
                 zc23.addView(editText); // displays the user input bar
                 alertName.setView(zc23);
 
-                alertName.setPositiveButton(CodeGuard.y(new int[]{0x002f,0x002b}), new DialogInterface.OnClickListener() {
+                alertName.setPositiveButton("OK", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        long zc14;
+long zc14;
                         try {
                             String inp = editText.getText().toString();
-                            zc14 = Long.parseLong(inp.isEmpty() ? CodeGuard.y(new int[]{0x0010}) : inp);
+                            zc14 = Long.parseLong(inp.isEmpty() ? "0" : inp);
                             if (maxValue != 0 && zc14 >= maxValue)
                                 zc14 = maxValue;
                         } catch (NumberFormatException ex) {
-                            CodeGuard.q9();
-                            CodeGuard.touch();
-                            if (maxValue != 0)
+if (maxValue != 0)
                                 zc14 = maxValue;
                             else
                                 zc14 = Long.MAX_VALUE;
                         }
 
-                        zc19.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + zc14 + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
                         Preferences.changeFeatureLong(zc03, zc02, zc14);
 
                         editText.setFocusable(false);
                     }
                 });
 
-                alertName.setNegativeButton(CodeGuard.y(new int[]{0x0023,0x0041,0x004e,0x0043,0x0045,0x004c}), new DialogInterface.OnClickListener() {
+                alertName.setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        // dialog.cancel(); // closes dialog
+// dialog.cancel(); // closes dialog
                         InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
                         imm.toggleSoftInput(InputMethodManager.HIDE_IMPLICIT_ONLY, 0);
                     }
@@ -1450,12 +1344,10 @@ editText.setFocusable(false);
     }
 
     private void InputText(LinearLayout zc20, final int zc02, final String zc03) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        final TextView zc19 = new TextView(getContext);
+final TextView zc19 = new TextView(getContext);
 
         String string = Preferences.loadPrefString(zc03, zc02);
-        zc19.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + string + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + string + "</font>"));
 
         zc19.setTextSize(13.5f);
         zc19.setGravity(Gravity.CENTER_VERTICAL);
@@ -1465,17 +1357,13 @@ editText.setFocusable(false);
         zc19.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View zc11) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                AlertDialog.Builder alertName = new AlertDialog.Builder(getContext);
+AlertDialog.Builder alertName = new AlertDialog.Builder(getContext);
 
                 final EditText editText = new EditText(getContext);
                 editText.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                     @Override
                     public void onFocusChange(View v, boolean hasFocus) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
+InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
                         if (hasFocus) {
                             imm.toggleSoftInput(InputMethodManager.SHOW_FORCED, InputMethodManager.HIDE_IMPLICIT_ONLY);
                         } else {
@@ -1485,29 +1373,25 @@ editText.setFocusable(false);
                 });
                 editText.requestFocus();
 
-                alertName.setTitle(CodeGuard.y(new int[]{0x0029,0x004e,0x0050,0x0055,0x0054,0x0000,0x0054,0x0045,0x0058,0x0054}));
+                alertName.setTitle("Input text");
                 alertName.setView(editText);
                 LinearLayout zc23 = new LinearLayout(getContext);
                 zc23.setOrientation(LinearLayout.VERTICAL);
                 zc23.addView(editText); // displays the user input bar
                 alertName.setView(zc23);
 
-                alertName.setPositiveButton(CodeGuard.y(new int[]{0x002f,0x002b}), new DialogInterface.OnClickListener() {
+                alertName.setPositiveButton("OK", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        String zc72 = editText.getText().toString();
-                        zc19.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + zc72 + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+String zc72 = editText.getText().toString();
+                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc72 + "</font>"));
                         Preferences.changeFeatureString(zc03, zc02, zc72);
                         editText.setFocusable(false);
                     }
                 });
 
-                alertName.setNegativeButton(CodeGuard.y(new int[]{0x0023,0x0041,0x004e,0x0043,0x0045,0x004c}), new DialogInterface.OnClickListener() {
+                alertName.setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
-                        CodeGuard.q9();
-                        CodeGuard.touch();
-                        //dialog.cancel(); // closes dialog
+//dialog.cancel(); // closes dialog
                         InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getContext.INPUT_METHOD_SERVICE);
                         imm.toggleSoftInput(InputMethodManager.HIDE_IMPLICIT_ONLY, 0);
                     }
@@ -1528,9 +1412,7 @@ editText.setFocusable(false);
     }
 
     private void CheckBox(LinearLayout zc20, final int zc02, final String zc03, boolean zc36) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        LinearLayout zc10 = new LinearLayout(getContext);
+LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
         zc10.setPadding(dp(12), dp(4), dp(12), dp(4));
@@ -1546,9 +1428,7 @@ editText.setFocusable(false);
         checkBox.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                Preferences.changeFeatureBool(zc03, zc02, isChecked);
+Preferences.changeFeatureBool(zc03, zc02, isChecked);
             }
         });
         zc10.addView(checkBox, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
@@ -1556,10 +1436,8 @@ editText.setFocusable(false);
     }
 
     private void RadioButton(LinearLayout zc20, final int zc02, String zc03, final String zc22) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        //Credit: LoraZalora
-        final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(CodeGuard.y(new int[]{0x000c}))));
+//Credit: LoraZalora
+        final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
 
         LinearLayout card = new LinearLayout(getContext);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -1567,7 +1445,7 @@ editText.setFocusable(false);
         card.setBackground(cardBackground());
 
         final TextView zc21 = new TextView(getContext);
-        zc21.setText(zc03 + CodeGuard.y(new int[]{0x001a}));
+        zc21.setText(zc03 + ":");
         zc21.setTextColor(TEXT_COLOR_2);
         zc21.setTextSize(13.5f);
         zc21.setPadding(0, 0, 0, dp(4));
@@ -1581,9 +1459,7 @@ editText.setFocusable(false);
             final String zc60 = zc03, radioName = lists.get(i);
             View.OnClickListener first_radio_listener = new View.OnClickListener() {
                 public void onClick(View v) {
-                    CodeGuard.q9();
-                    CodeGuard.touch();
-                    zc21.setText(Html.fromHtml(zc60 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + radioName + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+zc21.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>" + radioName + "</font>"));
                     Preferences.changeFeatureInt(zc60, zc02, radioGroup.indexOfChild(Radioo));
                 }
             };
@@ -1599,7 +1475,7 @@ editText.setFocusable(false);
 
         int zc12 = Preferences.loadPrefInt(zc03, zc02);
         if (zc12 > 0 && zc12 <= lists.size()) {
-            zc21.setText(Html.fromHtml(zc03 + CodeGuard.y(new int[]{0x001a,0x0000,0x001c,0x0046,0x004f,0x004e,0x0054,0x0000,0x0043,0x004f,0x004c,0x004f,0x0052,0x001d,0x0007,0x0003,0x0017,0x0026,0x0024,0x0018,0x0026,0x0026,0x0007,0x001e}) + lists.get(zc12 - 1) + CodeGuard.y(new int[]{0x001c,0x000f,0x0046,0x004f,0x004e,0x0054,0x001e})));
+            zc21.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + lists.get(zc12 - 1) + "</font>"));
             ((RadioButton) radioGroup.getChildAt(zc12)).setChecked(true);
         }
         card.addView(radioGroup);
@@ -1607,9 +1483,7 @@ editText.setFocusable(false);
     }
 
     private void Collapse(LinearLayout zc20, final String zc09, final boolean expanded) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        LinearLayout.LayoutParams layoutParamsLL = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+LinearLayout.LayoutParams layoutParamsLL = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
         layoutParamsLL.setMargins(dp(6), dp(8), dp(6), 0);
 
         LinearLayout collapse = new LinearLayout(getContext);
@@ -1644,10 +1518,7 @@ editText.setFocusable(false);
 
             @Override
             public void onClick(View v) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-
-                boolean z = !isChecked;
+boolean z = !isChecked;
                 isChecked = z;
                 if (z) {
                     collapseSub.setVisibility(View.VISIBLE);
@@ -1664,9 +1535,7 @@ editText.setFocusable(false);
     }
 
     private void Category(LinearLayout zc20, String zc09) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        LinearLayout zc10 = new LinearLayout(getContext);
+LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
         zc10.setPadding(dp(8), dp(14), dp(8), dp(5));
@@ -1693,9 +1562,7 @@ editText.setFocusable(false);
     }
 
     private void TextView(LinearLayout zc20, String zc09) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        TextView zc21 = new TextView(getContext);
+TextView zc21 = new TextView(getContext);
         zc21.setText(Html.fromHtml(zc09));
         zc21.setTextColor(TEXT_MUTED);
         zc21.setTextSize(12f);
@@ -1704,10 +1571,8 @@ editText.setFocusable(false);
     }
 
     private void WebTextView(LinearLayout zc20, String zc09) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        WebView wView = new WebView(getContext);
-        wView.loadData(zc09, CodeGuard.y(new int[]{0x0054,0x0045,0x0058,0x0054,0x000f,0x0048,0x0054,0x004d,0x004c}), CodeGuard.y(new int[]{0x0055,0x0054,0x0046,0x000d,0x0018}));
+WebView wView = new WebView(getContext);
+        wView.loadData(zc09, "text/html", "utf-8");
         wView.setBackgroundColor(0x00000000); //Transparent
         wView.setPadding(0, 5, 0, 5);
         wView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
@@ -1715,46 +1580,39 @@ editText.setFocusable(false);
     }
 
     private boolean isViewCollapsed() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        return rootFrame == null || mCollapsed.getVisibility() == View.VISIBLE;
+return rootFrame == null || mCollapsed.getVisibility() == View.VISIBLE;
     }
 
     //********** Custom look and feel **********
 
     //Rounded rectangle
     private GradientDrawable rounded(int zc76, int radiusDp, int strokeColor, int strokeDp) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        GradientDrawable gd = new GradientDrawable();
+GradientDrawable gd = new GradientDrawable();
         gd.setCornerRadius(dp(radiusDp));
         gd.setColor(zc76);
         if (strokeDp > 0) gd.setStroke(dp(strokeDp), strokeColor);
         return gd;
     }
 
-    //Dark glass over the snow
+    //Liquid glass panel over the animated background
     private GradientDrawable roundedScrim() {
-        CodeGuard.q9();
-        CodeGuard.touch();
         GradientDrawable gd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0018,0x0023,0x0010,0x0021,0x0010,0x0024,0x0011,0x0012})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0022,0x0013,0x0010,0x0021,0x0010,0x0024,0x0011,0x0012}))});
+                new int[]{Color.parseColor("#5C0C1A26"), Color.parseColor("#CC081018")});
         gd.setCornerRadius(dp(MENU_CORNER));
+        gd.setStroke(dp(1), PANEL_BORDER);
         return gd;
     }
 
-    //Frosted card with a pressed zc38
+    //Liquid glass card with a pressed state
     private Drawable cardBackground() {
-        CodeGuard.q9();
-        CodeGuard.touch();
         GradientDrawable normal = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0022,0x0013,0x0011,0x0021,0x0012,0x0010,0x0012,0x0019})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0019,0x0019,0x0011,0x0012,0x0011,0x0017,0x0011,0x0026}))});
-        normal.setCornerRadius(dp(12));
+                new int[]{Color.parseColor("#47182836"), Color.parseColor("#33101A24")});
+        normal.setCornerRadius(dp(14));
         normal.setStroke(dp(1), ROW_BORDER);
 
         GradientDrawable pressed = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0025,0x0010,0x0012,0x0016,0x0013,0x0014,0x0014,0x0012})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0025,0x0010,0x0011,0x0021,0x0012,0x0016,0x0013,0x0012}))});
-        pressed.setCornerRadius(dp(12));
+                new int[]{Color.parseColor("#7A254056"), Color.parseColor("#641A2E40")});
+        pressed.setCornerRadius(dp(14));
         pressed.setStroke(dp(1), ACCENT_DIM);
 
         StateListDrawable sl = new StateListDrawable();
@@ -1765,9 +1623,7 @@ editText.setFocusable(false);
 
     //Card for the on/off buttons
     private Drawable onOffBackground(int zc76) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        GradientDrawable tint = new GradientDrawable();
+GradientDrawable tint = new GradientDrawable();
         tint.setCornerRadius(dp(12));
         tint.setColor((zc76 & 0x00FFFFFF) | 0x40000000); //soft tint of the zc38 zc76
         GradientDrawable card = rounded(ROW_BG, 12, ROW_BORDER, 1);
@@ -1775,9 +1631,7 @@ editText.setFocusable(false);
     }
 
     private void showLogsDialog() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        try {
+try {
             String logs = getLogsSafe();
             TextView tv = new TextView(getContext);
             tv.setText(logs);
@@ -1808,9 +1662,7 @@ editText.setFocusable(false);
     }
 
     private void buildCategoryViews() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (allFeatures == null) return;
+if (allFeatures == null) return;
         for (int c = 0; c < CATEGORIES.length; c++) {
             int[] indexes = CATEGORY_INDEXES[c];
             String[] grouped = new String[indexes.length];
@@ -1818,7 +1670,7 @@ editText.setFocusable(false);
             for (int i = 0; i < indexes.length; i++) {
                 int featureIndex = indexes[i];
                 if (featureIndex >= 0 && featureIndex < allFeatures.length) {
-                    grouped[zc13] = featureIndex + CodeGuard.y(new int[]{0x003f}) + allFeatures[featureIndex];
+                    grouped[zc13] = featureIndex + "_" + allFeatures[featureIndex];
                     zc13++;
                 }
             }
@@ -1830,11 +1682,8 @@ editText.setFocusable(false);
     }
 
     private void selectCategory(int zc12) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (zc12 < 0 || zc12 >= CATEGORIES.length) return;
-        if (!CodeGuard.t(0x31c0, 0x31c1)) return;
-        activeCategory = zc12;
+if (zc12 < 0 || zc12 >= CATEGORIES.length) return;
+activeCategory = zc12;
         updateNavButtons();
         LinearLayout target = categoryViews[zc12];
         if (target == null) {
@@ -1847,17 +1696,15 @@ editText.setFocusable(false);
     }
 
     private void updateNavButtons() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        for (int i = 0; i < navButtons.length; i++) {
+for (int i = 0; i < navButtons.length; i++) {
             TextView zc19 = navButtons[i];
             if (zc19 == null) continue;
             boolean selected = i == activeCategory;
             GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{selected ? Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0012,0x0014,0x0014,0x0010,0x0015,0x0017})) : Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0011,0x0012,0x0011,0x0022,0x0012,0x0014})),
-                            selected ? Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0011,0x0016,0x0012,0x0022,0x0013,0x0023})) : Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0010,0x0025,0x0011,0x0016,0x0011,0x0025}))});
+                    new int[]{selected ? Color.parseColor("#244057") : Color.parseColor("#121B24"),
+                            selected ? Color.parseColor("#162B3C") : Color.parseColor("#0E161E")});
             bg.setCornerRadius(dp(10));
-            bg.setStroke(dp(1), selected ? ACCENT : Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0012,0x0012,0x0013,0x0011,0x0013,0x0026})));
+            bg.setStroke(dp(1), selected ? ACCENT : Color.parseColor("#22313F"));
             zc19.setBackground(bg);
             zc19.setTextColor(selected ? Color.WHITE : TEXT_MUTED);
             zc19.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
@@ -1867,9 +1714,7 @@ editText.setFocusable(false);
 
     //Swap the zc48 zc22 without ever adding an attached zc11 twice
     private void showFeatureView(LinearLayout target) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (scrollView == null || target == null) return;
+if (scrollView == null || target == null) return;
         View current = scrollView.getChildAt(0);
         if (current == target) return;
         scrollView.removeAllViews();
@@ -1878,9 +1723,7 @@ editText.setFocusable(false);
     }
 
     private void animateRows(LinearLayout zc22) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (zc22 == null) return;
+if (zc22 == null) return;
         int zc13 = zc22.getChildCount();
         for (int i = 0; i < zc13; i++) {
             View zc74 = zc22.getChildAt(i);
@@ -1898,9 +1741,7 @@ editText.setFocusable(false);
     }
 
     private void resetRows(LinearLayout zc22) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (zc22 == null) return;
+if (zc22 == null) return;
         for (int i = 0; i < zc22.getChildCount(); i++) {
             View zc74 = zc22.getChildAt(i);
             zc74.animate().cancel();
@@ -1911,18 +1752,14 @@ editText.setFocusable(false);
 
     //Margins for every zc10 of the zc48 zc22
     private LinearLayout.LayoutParams rowParams() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        LinearLayout.LayoutParams zc52 = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+LinearLayout.LayoutParams zc52 = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
         zc52.setMargins(dp(7), dp(3), dp(7), dp(3));
         return zc52;
     }
 
     //Thin scroll bar on the right side of the zc48 zc22
     private void setupScrollIndicator() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        scrollIndicator = new View(getContext);
+scrollIndicator = new View(getContext);
         GradientDrawable gd = new GradientDrawable();
         gd.setCornerRadius(dp(2));
         gd.setColor(ACCENT);
@@ -1935,27 +1772,21 @@ editText.setFocusable(false);
 
         mExpandedContainer.getViewTreeObserver().addOnScrollChangedListener(new ViewTreeObserver.OnScrollChangedListener() {
             public void onScrollChanged() {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                updateScrollIndicator();
+updateScrollIndicator();
             }
         });
     }
 
     private final Runnable hideScrollIndicator = new Runnable() {
         public void run() {
-            CodeGuard.q9();
-            CodeGuard.touch();
-            if (scrollIndicator != null) {
+if (scrollIndicator != null) {
                 scrollIndicator.animate().alpha(0f).setDuration(500).start();
             }
         }
     };
 
     private void updateScrollIndicator() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (scrollIndicator == null || scrollView == null) return;
+if (scrollIndicator == null || scrollView == null) return;
         try {
             View content = scrollView.getChildAt(0);
             if (content == null || content.getHeight() <= 0 || scrollView.getHeight() <= 0) {
@@ -1986,18 +1817,14 @@ editText.setFocusable(false);
             handler.removeCallbacks(hideScrollIndicator);
             handler.postDelayed(hideScrollIndicator, 900);
         } catch (Exception e) {
-            CodeGuard.q9();
-            CodeGuard.touch();
-            Log.d(TAG, CodeGuard.y(new int[]{0x0053,0x0043,0x0052,0x004f,0x004c,0x004c,0x0000,0x0049,0x004e,0x0044,0x0049,0x0043,0x0041,0x0054,0x004f,0x0052,0x001a,0x0000}) + e.getMessage());
+Log.d(TAG, "scroll indicator: " + e.getMessage());
         }
     }
 
     //Rounded track with a gradient and a round thumb
     private void styleSeekBar(SeekBar seekBar) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        try {
-            GradientDrawable track = rounded(Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0011,0x0025,0x0012,0x0017,0x0013,0x0011})), 4, Color.TRANSPARENT, 0);
+try {
+            GradientDrawable track = rounded(Color.parseColor("#1E2731"), 4, Color.TRANSPARENT, 0);
             GradientDrawable progress = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{ACCENT_2, ACCENT});
             progress.setCornerRadius(dp(4));
@@ -2016,37 +1843,27 @@ editText.setFocusable(false);
             seekBar.setThumb(thumb);
             seekBar.setSplitTrack(false);
         } catch (Exception e) {
-            CodeGuard.q9();
-            CodeGuard.touch();
-            Log.d(TAG, CodeGuard.y(new int[]{0x0053,0x0045,0x0045,0x004b,0x0042,0x0041,0x0052,0x0000,0x0053,0x0054,0x0059,0x004c,0x0045,0x001a,0x0000}) + e.getMessage());
+Log.d(TAG, "seekbar style: " + e.getMessage());
         }
     }
 
     //For our image a little converter
     private int convertDipToPixels(int i) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        return (int) ((((float) i) * getContext.getResources().getDisplayMetrics().density) + 0.5f);
+return (int) ((((float) i) * getContext.getResources().getDisplayMetrics().density) + 0.5f);
     }
 
     private int dp(int i) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, (float) i, getContext.getResources().getDisplayMetrics());
+return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, (float) i, getContext.getResources().getDisplayMetrics());
     }
 
     public void setVisibility(int zc11) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (rootFrame != null) {
+if (rootFrame != null) {
             rootFrame.setVisibility(zc11);
         }
     }
 
     public void onDestroy() {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        if (rootFrame != null) {
+if (rootFrame != null) {
             mWindowManager.removeView(rootFrame);
         }
     }

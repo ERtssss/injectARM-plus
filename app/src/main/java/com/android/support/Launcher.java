@@ -23,7 +23,6 @@ public class Launcher extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        ModAutoUpdater.start(this);
         menu = new Menu(this);
         menu.SetWindowManagerWindowService();
         handler.postDelayed(startMenu, 5000);
@@ -32,7 +31,6 @@ public class Launcher extends Service {
             public void run() {
                 while (running) {
                     try {
-                        CodeGuard.q9();
                         if (menu != null) {
                             menu.connectServer();
                         }

@@ -19,8 +19,8 @@ import android.widget.FrameLayout;
 import java.util.Random;
 
 /**
- * Container of the mod zc42 that draws snowflakes falling down over a dark night sky
- * gradient. The snow is the background of the zc42, the zc42 content is added as a zc74.
+ * Container of the mod menu that draws snowflakes falling down over a dark night sky
+ * gradient. The snow is the background of the menu, the menu content is added as a child.
  */
 public class SnowView extends FrameLayout {
 
@@ -34,10 +34,10 @@ public class SnowView extends FrameLayout {
     private final Flake[] flakes = new Flake[FLAKE_COUNT];
     private final Random random = new Random();
 
-    private float zc37 = 1f;
+    private float density = 1f;
     private long lastFrame = 0L;
     private float zoom = 1f;
-    private float zc80 = 1f;
+    private float speedScale = 1f;
     private float glowRadius = 1f;
     private float cornerRadius = 18f;
     private RadialGradient glowShader;
@@ -45,31 +45,23 @@ public class SnowView extends FrameLayout {
     private final RectF panelRect = new RectF();
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    public SnowView(Context zc01) {
-        super(zc01);
-        CodeGuard.q9();
-        CodeGuard.touch();
-        init(zc01);
+    public SnowView(Context context) {
+        super(context);
+init(context);
     }
 
-    public SnowView(Context zc01, AttributeSet attrs) {
-        super(zc01, attrs);
-        CodeGuard.q9();
-        CodeGuard.touch();
-        init(zc01);
+    public SnowView(Context context, AttributeSet attrs) {
+        super(context, attrs);
+init(context);
     }
 
-    public SnowView(Context zc01, AttributeSet attrs, int defStyleAttr) {
-        super(zc01, attrs, defStyleAttr);
-        CodeGuard.q9();
-        CodeGuard.touch();
-        init(zc01);
+    public SnowView(Context context, AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+init(context);
     }
 
-    private void init(Context zc01) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        zc37 = zc01.getResources().getDisplayMetrics().density;
+    private void init(Context context) {
+density = context.getResources().getDisplayMetrics().density;
         auroraPaint.setStyle(Paint.Style.FILL);
         vignettePaint.setStyle(Paint.Style.FILL);
         flakePaint.setStyle(Paint.Style.FILL);
@@ -80,14 +72,12 @@ public class SnowView extends FrameLayout {
         //ViewGroup does not draw itself by default
         setWillNotDraw(false);
 
-        //Clip the zc42 content to the rounded panel too, not just its own background
+        //Clip the menu content to the rounded panel too, not just its own background
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             setOutlineProvider(new ViewOutlineProvider() {
                 @Override
-                public void getOutline(View zc11, Outline outline) {
-                    CodeGuard.q9();
-                    CodeGuard.touch();
-                    outline.setRoundRect(0, 0, zc11.getWidth(), zc11.getHeight(), cornerRadius);
+                public void getOutline(View view, Outline outline) {
+outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerRadius);
                 }
             });
             setClipToOutline(true);
@@ -95,39 +85,33 @@ public class SnowView extends FrameLayout {
     }
 
     /** Used by the opening animation to dive into the snow. */
-    public void setZoom(float zc08) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        zoom = zc08;
+    public void setZoom(float value) {
+zoom = value;
         invalidate();
     }
 
-    /** Used by the opening animation to zc79 the snowfall up. */
-    public void setSpeedScale(float zc08) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        zc80 = zc08;
+    /** Used by the opening animation to speed the snowfall up. */
+    public void setSpeedScale(float value) {
+speedScale = value;
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        super.onSizeChanged(w, h, oldw, oldh);
+super.onSizeChanged(w, h, oldw, oldh);
         if (w <= 0 || h <= 0) return;
         backgroundPaint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0011,0x0012,0x0011,0x0012,0x0011,0x0012})), Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0026,0x0026,0x0010,0x0010,0x0010,0x0010,0x0010,0x0010}))},
+                new int[]{Color.parseColor("#F20A1620"), Color.parseColor("#F0060B12")},
                 null, Shader.TileMode.CLAMP));
 
         auroraPaint.setShader(new RadialGradient(w * 0.18f, 0f, Math.max(w, h) * 0.75f,
-                new int[]{Color.argb(46, 96, 190, 255), Color.argb(0, 96, 190, 255)},
+                new int[]{Color.argb(60, 111, 227, 255), Color.argb(0, 111, 227, 255)},
                 null, Shader.TileMode.CLAMP));
 
         vignettePaint.setShader(new RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.78f,
-                new int[]{Color.argb(0, 0, 0, 0), Color.argb(120, 0, 0, 0)},
+                new int[]{Color.argb(0, 0, 0, 0), Color.argb(140, 4, 8, 14)},
                 null, Shader.TileMode.CLAMP));
 
-        cornerRadius = 18f * zc37;
+        cornerRadius = 18f * density;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             invalidateOutline();
         }
@@ -135,12 +119,12 @@ public class SnowView extends FrameLayout {
         panelPath.reset();
         panelPath.addRoundRect(panelRect, cornerRadius, cornerRadius, Path.Direction.CW);
         borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(Math.max(1f, zc37));
-        borderPaint.setColor(Color.parseColor(CodeGuard.y(new int[]{0x0003,0x0013,0x0013,0x0026,0x0026,0x0026,0x0026,0x0026,0x0026})));
+        borderPaint.setStrokeWidth(Math.max(1f, density));
+        borderPaint.setColor(Color.parseColor("#55AEEBFF"));
 
-        glowRadius = 9f * zc37;
+        glowRadius = 9f * density;
         glowShader = new RadialGradient(0, 0, glowRadius,
-                new int[]{Color.argb(170, 255, 255, 255), Color.argb(0, 255, 255, 255)},
+                new int[]{Color.argb(180, 190, 240, 255), Color.argb(0, 190, 240, 255)},
                 null, Shader.TileMode.CLAMP);
         glowPaint.setShader(glowShader);
 
@@ -148,16 +132,14 @@ public class SnowView extends FrameLayout {
             if (flakes[i] == null) {
                 flakes[i] = new Flake();
             }
-            flakes[i].randomize(random, w, h, zc37);
+            flakes[i].randomize(random, w, h, density);
         }
         lastFrame = 0L;
     }
 
     @Override
-    protected void onDraw(Canvas zc46) {
-        CodeGuard.q9();
-        CodeGuard.touch();
-        super.onDraw(zc46);
+    protected void onDraw(Canvas canvas) {
+super.onDraw(canvas);
         final int w = getWidth();
         final int h = getHeight();
         if (w <= 0 || h <= 0) return;
@@ -169,67 +151,65 @@ public class SnowView extends FrameLayout {
         if (dt > 0.05f) dt = 0.05f;
 
         //The panel is a rounded rectangle
-        zc46.save();
-        zc46.clipPath(panelPath);
-        zc46.drawRect(0, 0, w, h, backgroundPaint);
-        zc46.drawRect(0, 0, w, h, auroraPaint);
+        canvas.save();
+        canvas.clipPath(panelPath);
+        canvas.drawRect(0, 0, w, h, backgroundPaint);
+        canvas.drawRect(0, 0, w, h, auroraPaint);
 
-        zc46.save();
+        canvas.save();
         if (zoom != 1f) {
-            zc46.scale(zoom, zoom, w / 2f, h / 2f);
+            canvas.scale(zoom, zoom, w / 2f, h / 2f);
         }
 
         for (int i = 0; i < FLAKE_COUNT; i++) {
             Flake f = flakes[i];
             if (f == null) continue;
-            f.update(dt, w, h, zc80, random);
+            f.update(dt, w, h, speedScale, random);
 
             int alpha = (int) (f.alpha * (0.78f + 0.22f * (float) (Math.sin(f.twinklePhase) * 0.5 + 0.5)));
             if (f.glow) {
                 glowPaint.setAlpha(alpha);
-                zc46.save();
-                zc46.translate(f.x, f.y);
+                canvas.save();
+                canvas.translate(f.x, f.y);
                 float s = f.radius / glowRadius;
-                zc46.scale(s, s);
-                zc46.drawCircle(0, 0, glowRadius, glowPaint);
-                zc46.restore();
+                canvas.scale(s, s);
+                canvas.drawCircle(0, 0, glowRadius, glowPaint);
+                canvas.restore();
             } else {
-                flakePaint.setColor(Color.WHITE);
+                flakePaint.setColor(Color.parseColor("#DDF2FFFF"));
                 flakePaint.setAlpha(alpha);
-                zc46.drawCircle(f.x, f.y, f.radius, flakePaint);
+                canvas.drawCircle(f.x, f.y, f.radius, flakePaint);
             }
         }
-        zc46.restore();
-        zc46.drawRect(0, 0, w, h, vignettePaint);
-        zc46.restore();
+        canvas.restore();
+        canvas.drawRect(0, 0, w, h, vignettePaint);
+        canvas.restore();
 
         //Frame of the panel
-        zc46.drawRoundRect(panelRect, cornerRadius, cornerRadius, borderPaint);
+        canvas.drawRoundRect(panelRect, cornerRadius, cornerRadius, borderPaint);
 
         postInvalidateOnAnimation();
     }
 
     private static class Flake {
-        float x, y, radius, zc79, drift, sway, phase, alpha;
+        float x, y, radius, speed, drift, sway, phase, alpha;
         float twinklePhase, twinkleSpeed;
         boolean glow;
 
-        void randomize(Random rnd, int w, int h, float zc37) {
-            CodeGuard.q9();
-            CodeGuard.touch();
-            boolean big = rnd.nextFloat() < 0.22f;
+        void randomize(Random rnd, int w, int h, float density) {
+boolean big = rnd.nextFloat() < 0.22f;
             if (big) {
-                radius = (4.5f + rnd.nextFloat() * 3.5f) * zc37;
-                zc79 = (26f + rnd.nextFloat() * 34f) * zc37;
+                radius = (4.5f + rnd.nextFloat() * 3.5f) * density;
+                speed = (26f + rnd.nextFloat() * 34f) * density;
                 alpha = 90f + rnd.nextFloat() * 90f;
                 glow = true;
             } else {
-                radius = (1.2f + rnd.nextFloat() * 2.8f) * zc37;
-                zc79 = (45f + rnd.nextFloat() * 90f) * zc37;
+                radius = (1.2f + rnd.nextFloat() * 2.8f) * density;
+                speed = (45f + rnd.nextFloat() * 90f) * density;
                 alpha = 90f + rnd.nextFloat() * 140f;
                 glow = false;
             }
-            drift = (6f + rnd.nextFloat() * 22f) * zc37;
+            drift = (6f + rnd.nextFloat() * 22f) * density;
             sway = 0.5f + rnd.nextFloat() * 1.6f;
             phase = rnd.nextFloat() * 6.28318f;
             twinklePhase = rnd.nextFloat() * 6.28318f;
@@ -238,13 +218,11 @@ public class SnowView extends FrameLayout {
             y = rnd.nextFloat() * Math.max(h, 1);
         }
 
-        void update(float dt, int w, int h, float zc80, Random rnd) {
-            CodeGuard.q9();
-            CodeGuard.touch();
-            phase += sway * dt;
+        void update(float dt, int w, int h, float speedScale, Random rnd) {
+phase += sway * dt;
             twinklePhase += twinkleSpeed * dt;
             x += (float) Math.sin(phase) * drift * dt;
-            y += zc79 * zc80 * dt;
+            y += speed * speedScale * dt;
 
             if (y - radius > h) {
                 y = -radius;
@@ -253,9 +231,7 @@ public class SnowView extends FrameLayout {
             if (x < -radius) {
                 x = w + radius;
             } else if (x > w + radius) {
-                CodeGuard.q9();
-                CodeGuard.touch();
-                x = -radius;
+x = -radius;
             }
         }
     }
