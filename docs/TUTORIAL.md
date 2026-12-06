@@ -761,3 +761,916 @@ getFeatureBool(id)     — прочитать состояние фичи
 applyFeatureChange(id, enabled, value) — применить изменение из UI
 FBLOG("msg %d", var)  → /storage/emulated/0/Download/logs/injectarm_log_*.txt
 ```
+
+---
+
+## Section 11: GameFeatureHook.cpp Deep Dive
+
+### Hook System Architecture
+
+The `GameFeatureHook.cpp` file implements a comprehensive hook framework for intercepting Unity game method calls at runtime. It uses the Borean Bcore hooking system with `LHooks::hookFunction` to intercept specific Unity engine methods and redirect them to custom handler functions defined in this file.
+
+When the game calls a Unity method (e.g., `PlayerScript.Update()`), the hook system intercepts the call and first executes your custom handler function. Your handler then decides whether to call the original method, skip it entirely, or modify its behavior.
+
+### HookSpec: Feature Declaration Structure
+
+Each feature has a `HookSpec` structure that declares the necessary information for hooking:
+
+```cpp
+struct HookSpec {
+    const char* className;    // Unity class name
+    const char* methodName;    // Method name to hook
+    const char* signature;     // Method signature
+    void* hookFunc;            // Your handler function
+    void* methodPtr;           // Optional: original method pointer
+};
+```
+
+### The resolveFunctions Array
+
+At the bottom of `GameFeatureHook.cpp` is the `resolveFunctions` array containing 63 entries (one per feature):
+
+```cpp
+static HookSpec resolveFunctions[] = {
+    { "PlayerScript", "Update", "void Update()", playerUpdate, nullptr },
+    { "PlayerScript", "LateUpdate", "void LateUpdate()", playerLateUpdate, nullptr },
+    { "PlayerScript", "OnEnable", "void OnEnable()", playerOnEnable, nullptr },
+    { "CameraScript", "Update", "void Update()", cameraUpdate, nullptr },
+    { "PlayerProjectile", "CreateShot", "void CreateShot()", createShotHook, nullptr },
+    { "PlayerHealth", "TakeDamage", "void TakeDamage(Single)", takeDamageHook, nullptr },
+    // ... 57 more entries
+};
+```
+
+When `installGameHooks()` is called during initialization, it iterates through this array and uses `LHooks::hookFunction` for each entry.
+
+### Hook Function Signature
+
+All hook functions follow this signature:
+```cpp
+void hook(void* instance, const MethodInfo* method)
+```
+
+- `instance` — the Unity object the method was called on (the 'this' pointer)
+- `method` — metadata about the method
+
+To call the original function, use the stored `oldX` function pointer:
+```cpp
+oldPlayerUpdate(__this, method); // Call original Update()
+```
+
+### applyFeatureChange
+
+When the menu toggles a feature, it calls `applyFeatureChange(featureId, enable)` in GameFeatureHook.cpp:
+
+```cpp
+void applyFeatureChange(int featureId, int enable) {
+    if (featureId < 0 || featureId >= FeatureCount) return;
+    
+    featureStates[featureId] = enable;
+    
+    // For immediate-apply features, apply the change right away
+    switch (featureId) {
+        case FeatureId::SpeedMultiplier:
+            // Update player speed multiplier
+            break;
+        case FeatureId::DamageMultiplier:
+            // Update damage multiplier value
+            break;
+    }
+}
+```
+
+### How Chams Works (Feature 49)
+
+The chams hook intercepts `playerSerialize` and applies a custom material to player meshes:
+
+```cpp
+static void playerSerialize(Unity::CGameObject* __this, const MethodInfo* method) {
+    // Skip local player chams (don't apply to self)
+    if (gLocalPlayer != nullptr && __this == gLocalPlayer) {
+        return;
+    }
+    
+    // Get renderer component
+    auto renderer = __this->GetComponent<Unity::Renderer*>(0x30);
+    if (renderer != nullptr) {
+        auto materials = renderer->GetMaterials();
+        for (int i = 0; i < materials->get_Count(); i++) {
+            auto material = materials->get_Item(i);
+            // Apply cham material with color
+        }
+    }
+    
+    oldPlayerSerialize(__this, method); // Call original
+}
+```
+
+The chams system tries to find the head bone at offset `+0x508`, and if that fails (as it does in this build), it falls back to body chams at `+0x500`. Body chams are confirmed working with `applied=5` in logs.
+
+### ESP Features (Features 10–48)
+
+ESP features work by drawing 2D overlay elements on the game canvas for each player in `gPlayerList`:
+
+- Feature 35 (EspLine) — draws lines from crosshair to enemies
+- Feature 36 (EspBox) — renders a box around enemy players
+- Feature 42 (EspName) — shows player names
+- Feature 43 (EspHealth) — displays health bars
+- Feature 45 (EspSkeleton) — draws skeletal outlines
+
+Each ESP feature is toggled independently via `getFeatureBool(featureId)`.
+
+---
+
+## Section 12: Client.cpp Full JNI/JNI_OnLoad Breakdown
+
+### Purpose of Client.cpp
+
+`Client.cpp` serves as the JNI bridge between the Java GUI layer and the native C++ core. It handles all communication from the Android menu interface to the native hooking and game manipulation code.
+
+### JNI_OnLoad
+
+The `JNI_OnLoad` function is the entry point when the native library is first loaded:
+
+```cpp
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {
+    JNIEnv* env;
+    if (vm->GetEnv((void**)&env, JNI_VERSION_1_6) != JNI_OK)
+        return JNI_VERSION_1_6;
+    
+    RegisterMenu(env);        // Register Menu.java native methods
+    RegisterPreferences(env); // Register Preferences.java methods
+    RegisterMain(env);        // Register Main.java methods
+    
+    return JNI_VERSION_1_6;
+}
+```
+
+### RegisterMenu
+
+Each `RegisterX` function uses `env->RegisterNatives` to bind Java methods to their C++ implementations:
+
+```cpp
+static const JNINativeMethod menuMethods[] = {
+    {"connectServer", "(Ljava/lang/String;I)V", (void*)Java_com_android_support_Menu_connectServer},
+    {"sendFeature", "(II)V", (void*)Java_com_android_support_Menu_sendFeature},
+    {"sendSlider", "(IFI)V", (void*)Java_com_android_support_Menu_sendSlider},
+    // ... more methods
+};
+
+int RegisterMenu(JNIEnv* env) {
+    jclass cls = env->FindClass("com/android/support/Menu");
+    return env->RegisterNatives(cls, menuMethods, sizeof(menuMethods)/sizeof(menuMethods[0]));
+}
+```
+
+### Changes() Function
+
+`Changes()` is called from Java's `Preferences.java` to notify the native layer that a feature has been toggled:
+
+```cpp
+extern "C" JNIEXPORT void JNICALL
+Java_com_android_support_Menu_Changes(JNIEnv *env, jclass type, jint featureId, jint enabled) {
+    applyFeatureChange(featureId, enabled);
+}
+```
+
+### GetFeatureList
+
+Returns the complete feature list to Java for dynamic UI generation:
+
+```cpp
+extern "C" JNIEXPORT jint JNICALL GetFeatureList(JNIEnv *env, jclass type, jobjectArray list) {
+    for (int i = 0; i < FeatureCount; i++) {
+        jstring name = env->NewStringUTF(features[i]);
+        env->SetObjectArrayElement(list, i, name);
+    }
+    return FeatureCount;
+}
+```
+
+### Socket Client Architecture
+
+```cpp
+class Client {
+    int sock;
+    struct sockaddr_in server;
+    Mutex sendMutex;
+    
+public:
+    bool sendOnce(const char* data, int len);
+    bool connectLocked(const char* ip, int port);
+    bool Send(const char* data, int len);
+    void Close();
+    bool isConnected();
+};
+```
+
+The client auto-reconnects by checking `isConnected()` before each send and calling `connectLocked` if needed. Connection runs in a background thread from `Launcher.java`.
+
+### OBFUSCATE Macro
+
+Strings in `Client.cpp` are XOR-encoded at compile-time using the `OBFUSCATE` macro and decoded at runtime. This is intentional protection — strings in the source appear as garbage, but decode correctly at runtime.
+
+---
+
+## Section 13: Menu.java Build Process
+
+### Menu Architecture
+
+`Menu.java` is the main GUI component implementing a category-based menu system with toggles, sliders, spinners, and buttons.
+
+### Build Flow
+
+```java
+@Override
+protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    setContentView(R.layout.activity_menu);
+    ButterKnife.bind(this);
+    setupMenuConsts();
+    buildCategoryViews();
+    connectServer(ip, port);
+}
+```
+
+1. `onCreate` — initializes the menu view
+2. `buildCategoryViews` — creates scrollable category layout with feature items
+3. `populateFeatures` — adds Toggle/Slider/Spinner items to each category
+
+### Toggle Creation
+
+```java
+private View createToggle(int featureId, String name, boolean defaultValue) {
+    View view = LayoutInflater.from(this).inflate(R.layout.item_toggle, container, false);
+    TextView title = view.findViewById(R.id.toggle_title);
+    IceSwitch switch_ = view.findViewById(R.id.toggle_switch);
+    
+    title.setText(name);
+    switch_.setChecked(loadPrefBool(featureId));
+    switch_.setOnCheckedChangeListener((buttonView, isChecked) -> {
+        changeFeatureBool(featureId, isChecked);
+    });
+    return view;
+}
+```
+
+### Slider Creation
+
+```java
+private View createSlider(int featureId, String name, int min, int max, int defaultValue) {
+    View view = LayoutInflater.from(this).inflate(R.layout.item_slider, container, false);
+    TextView title = view.findViewById(R.id.slider_title);
+    TextView value = view.findViewById(R.id.slider_value);
+    SeekBar seekBar = view.findViewById(R.id.seekbar);
+    
+    seekBar.setMax(max - min);
+    seekBar.setProgress(loadPrefInt(featureId) - min);
+    seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        @Override
+        public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            int val = progress + min;
+            value.setText(String.valueOf(val));
+            changeFeatureInt(featureId, val);
+        }
+    });
+    return view;
+}
+```
+
+### Native Methods
+
+```java
+public class Menu extends AppCompatActivity {
+    static { System.loadLibrary("client"); }
+    
+    public native void connectServer(String ip, int port);
+    public native void sendFeature(int featureId, int enabled);
+    public native void sendSlider(int featureId, float value);
+    public native void sendSpinner(int featureId, int index);
+    public native int getFeatureCount();
+    public native String getFeatureName(int index);
+    
+    public void changeFeatureBool(int featureId, boolean enabled) {
+        sendFeature(featureId, enabled ? 1 : 0);
+        savePrefBool(featureId, enabled);
+    }
+}
+```
+
+---
+
+## Section 14: Preferences.java SharedPreferences Wrapper
+
+### Role
+
+`Preferences.java` provides a Java wrapper around Android's SharedPreferences for persisting feature states across app restarts.
+
+### Key Methods
+
+```java
+public class Preferences {
+    private static SharedPreferences prefs;
+    
+    public static void init(Context context) {
+        prefs = context.getSharedPreferences("injectarm_prefs", MODE_PRIVATE);
+    }
+    
+    public static void savePrefBool(int featureId, boolean value) {
+        prefs.edit().putBoolean("feat_" + featureId, value).apply();
+    }
+    
+    public static boolean loadPrefBool(int featureId) {
+        return prefs.getBoolean("feat_" + featureId, false);
+    }
+    
+    public static void savePrefInt(int featureId, int value) {
+        prefs.edit().putInt("feat_int_" + featureId, value).apply();
+    }
+    
+    public static int loadPrefInt(int featureId, int defaultVal) {
+        return prefs.getInt("feat_int_" + featureId, defaultVal);
+    }
+}
+```
+
+### Integration with Native Layer
+
+When a feature changes, both the native layer and preferences are updated:
+
+```java
+public static void changeFeatureBool(int featureId, boolean enabled) {
+    Changes(featureId, enabled ? 1 : 0);  // Update native hook system
+    savePrefBool(featureId, enabled);     // Persist to SharedPreferences
+}
+```
+
+The `Changes` native method calls through to `GameFeatureHook.cpp`'s `applyFeatureChange`.
+
+---
+
+## Section 15: Launcher.java Service Lifecycle
+
+### Service Purpose
+
+`Launcher.java` runs as an Android Service that starts when the user launches the cheat. It creates a floating menu button, connects to the native server component, and manages the overall application lifecycle.
+
+### onCreate Initialization
+
+```java
+public class Launcher extends Service {
+    private static final String ip = "127.0.0.1";
+    private static final int port = 1337;
+    
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        Preferences.init(this);
+        
+        // Start server in background thread
+        new Thread(() -> run()).start();
+        
+        // Connect client to server
+        connectThread();
+        
+        // Show floating button
+        showFloatingButton();
+    }
+}
+```
+
+### Floating Button Creation
+
+```java
+private void showFloatingButton() {
+    windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+    LayoutInflater inflater = LayoutInflater.from(this);
+    floatingView = inflater.inflate(R.layout.floating_button, null);
+    
+    params = new WindowManager.LayoutParams(
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.WRAP_CONTENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        PixelFormat.TRANSLUCENT
+    );
+    params.gravity = Gravity.TOP | Gravity.END;
+    
+    floatingView.setOnClickListener(v -> {
+        Intent intent = new Intent(this, Menu.class);
+        startActivity(intent);
+    });
+    
+    windowManager.addView(floatingView, params);
+}
+```
+
+### onDestroy Cleanup
+
+```java
+@Override
+public void onDestroy() {
+    super.onDestroy();
+    if (windowManager != null && floatingView != null) {
+        windowManager.removeView(floatingView);
+    }
+    disconnectServer();
+}
+```
+
+---
+
+## Section 16: SnowView Full Animation System
+
+### SnowView Purpose
+
+`SnowView` is a custom `View` that renders an animated aurora/snow background for the menu. It uses a `Flake` particle system and hardware-accelerated canvas rendering.
+
+### Flake Particle Structure
+
+```java
+private static class Flake {
+    float x, y;              // Current position
+    float speed;             // Fall speed
+    float radius;            // Circle radius
+    float opacity;           // Alpha value
+    int color;               // RGBA color
+    float swayPhase;         // Sway animation phase
+    float swayAmplitude;     // Sway distance
+}
+```
+
+### Animation Loop (Choreographer.FrameCallback)
+
+```java
+@Override
+protected void onAttachedToWindow() {
+    super.onAttachedToWindow();
+    callback = new Choreographer.FrameCallback() {
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            updateFlakes();
+            invalidate();
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
+    Choreographer.getInstance().postFrameCallback(callback);
+}
+
+@Override
+protected void onDetachedFromWindow() {
+    super.onDetachedFromWindow();
+    Choreographer.getInstance().removeFrameCallback(callback);
+}
+```
+
+### Rendering Pipeline (onDraw)
+
+```java
+@Override
+protected void onDraw(Canvas canvas) {
+    drawBackground(canvas);    // Layer 1: gradient
+    drawAurora(canvas);       // Layer 2: aurora waves
+    drawVignette(canvas);     // Layer 3: vignette
+    drawFlakes(canvas);       // Layer 4: snowflakes
+    drawBorder(canvas);       // Layer 5: border
+}
+```
+
+### Aurora Rendering
+
+```java
+private void drawAurora(Canvas canvas) {
+    float w = getWidth();
+    float h = getHeight();
+    
+    for (int i = 0; i < 5; i++) {
+        Path path = new Path();
+        path.moveTo(0, h * 0.5f);
+        
+        for (float x = 0; x <= w; x += 20) {
+            float y = h * 0.5f + (float)Math.sin(x * 0.01 + time + i) * h * 0.1f;
+            path.lineTo(x, y);
+        }
+        
+        Paint auroraPaint = new Paint();
+        auroraPaint.setShader(new LinearGradient(0, 0, 0, h, 
+            Color.argb(30 + i*5, 127, 255, 255),
+            Color.argb(0, 127, 255, 255),
+            Shader.TileMode.CLAMP));
+        auroraPaint.setStyle(Paint.Style.STROKE);
+        auroraPaint.setStrokeWidth(40 + i * 15);
+        
+        canvas.drawPath(path, auroraPaint);
+    }
+}
+```
+
+### Flake Update Logic
+
+```java
+private void updateFlakes() {
+    time += 0.016f; // ~60fps timestep
+    
+    for (Flake flake : flakes) {
+        flake.y += flake.speed;                              // Vertical fall
+        flake.x += Math.sin(flake.swayPhase) * flake.swayAmplitude; // Sway
+        flake.swayPhase += 0.02f;
+        
+        // Respawn at top if fallen below view
+        if (flake.y > getHeight()) {
+            flake.y = -flake.radius * 2;
+            flake.x = (float) Math.random() * getWidth();
+        }
+    }
+}
+```
+
+---
+
+## Section 17: IceSwitch Custom Toggle
+
+### Purpose
+
+`IceSwitch.java` is a custom toggle switch widget with animated thumb and accent color styling that matches the liquid glass theme.
+
+### Key Components
+
+```java
+public class IceSwitch extends AppCompatCheckBox {
+    private int thumbRadius = 20;
+    private int trackHeight = 24;
+    private int accentColor = Color.parseColor("#6FE3FF");
+    private int offColor = Color.parseColor("#4D6B7A7A");
+    
+    // Animated thumb position (0 = off, 1 = on)
+    private float thumbPosition = 0f;
+}
+```
+
+### Animation
+
+Thumb position is animated using a `ValueAnimator`:
+```java
+ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+animator.addUpdateListener(animation -> {
+    thumbPosition = (float) animation.getAnimatedValue();
+    invalidate();
+});
+animator.setDuration(200).start();
+```
+
+### Drawing
+
+The `onDraw` method renders:
+1. Track (rounded rectangle background)
+2. Thumb (animated circle)
+3. Checkmark glyph when enabled
+
+### Usage in Menu
+
+```java
+IceSwitch switch_ = view.findViewById(R.id.toggle_switch);
+switch_.setChecked(loadPrefBool(featureId));
+switch_.setOnCheckedChangeListener((buttonView, isChecked) -> {
+    changeFeatureBool(featureId, isChecked);
+});
+```
+
+---
+
+## Section 18: Complete Chams Walkthrough
+
+### Overview
+
+Chams (feature 49) applies a custom material to player meshes to make them visible through walls or to give them a distinctive appearance. In this build, head chams (`+0x508`) are empty, but body chams (`+0x500`) work correctly.
+
+### Hook Target
+
+The chams hook is on `PlayerScript.Serialize` (called `playerSerialize`). This method is called whenever a player's representation needs to be serialized for rendering.
+
+### Implementation
+
+```cpp
+static void playerSerialize(Unity::CGameObject* __this, const MethodInfo* method) {
+    // Skip local player - don't apply chams to yourself
+    if (gLocalPlayer != nullptr && __this == gLocalPlayer) {
+        oldPlayerSerialize(__this, method);
+        return;
+    }
+    
+    // Check if chams feature is enabled
+    if (!getFeatureBool(FeatureId::Chams)) {
+        oldPlayerSerialize(__this, method);
+        return;
+    }
+    
+    // Get renderer at offset 0x30 (Renderer component)
+    auto renderer = __this->GetComponent<Unity::Renderer*>(0x30);
+    if (renderer == nullptr) {
+        oldPlayerSerialize(__this, method);
+        return;
+    }
+    
+    // Get materials array
+    auto materials = renderer->GetMaterials();
+    if (materials == nullptr) {
+        oldPlayerSerialize(__this, method);
+        return;
+    }
+    
+    // Apply cham material to each material slot
+    for (int i = 0; i < materials->get_Count(); i++) {
+        auto material = materials->get_Item(i);
+        if (material != nullptr) {
+            // Apply custom shader material
+            material->SetColor("_Color", Unity::Color(1f, 0f, 0f, 1f));
+            material->SetFloat("_Mode", 1f); // Transparent mode
+        }
+    }
+    
+    oldPlayerSerialize(__this, method);
+}
+```
+
+### Field Offsets
+
+- `skin = +0x500` — body mesh renderer (working in this build)
+- `head = +0x508` — head bone transform (empty, returns nullptr)
+
+### Diagnostics
+
+Add logging to debug chams issues:
+```cpp
+FBLOG("Chams", "renderer=0x%llx", (uint64_t)renderer);
+FBLOG("Chams", "materials=0x%llx count=%d", (uint64_t)materials, 
+      materials ? materials->get_Count() : 0);
+FBLOG("Chams", "applied=%d", appliedCount);
+```
+
+### If Head Chams Are Needed
+
+If you need head chams working, you can use `GetComponentsInChildren`:
+```cpp
+auto renderers = __this->GetComponentsInChildren<Unity::Renderer*>();
+for (int i = 0; i < renderers->get_Count(); i++) {
+    auto r = renderers->get_Item(i);
+    // Apply chams to each renderer
+}
+```
+
+---
+
+## Section 19: Game Update Strategy
+
+### When the Game Updates
+
+When the game receives an update (new APK), offsets and method signatures may change. Here's how to adapt:
+
+### Step 1: Get New APK
+
+Download the updated APK and extract it:
+```bash
+unzip game.apk -d game_extracted/
+./il2cppdumper game_extracted/lib/arm64-v8a/libil2cpp.so game_extracted/
+```
+
+This produces `dump.cpp` with class/method information.
+
+### Step 2: Compare Offsets
+
+Compare new offsets with your current offsets:
+
+| Item | Old Offset | New Offset | Status |
+|------|-----------|-------------|--------|
+| PlayerScript.Update | 0x1A2B3C | 0x1A3D4E | Changed |
+| PlayerScript.Serialize | 0x2C3D4E | 0x2C3D4E | Same |
+| PlayerHealth.TakeDamage | 0x3D4E5F | 0x3E506A | Changed |
+
+### Step 3: Update Hook Specs
+
+Update `resolveFunctions` in `GameFeatureHook.cpp`:
+```cpp
+static HookSpec resolveFunctions[] = {
+    // Update class/method names and signatures
+    { "PlayerScript", "Update", "void Update()", playerUpdate, nullptr },
+    { "PlayerScript", "LateUpdate", "void LateUpdate()", playerLateUpdate, nullptr },
+    // etc.
+};
+```
+
+### Step 4: Use Dynamic Offset Resolution
+
+Always prefer `Il2CppGetMethodOffset` over hardcoded addresses:
+```cpp
+// Good: dynamic resolution
+uint64_t offset = Il2CppGetMethodOffset("PlayerScript", "Update", 0);
+hookFunction("PlayerScript", "Update", "void Update()", myHook, nullptr);
+
+// Avoid: hardcoded offset
+uint64_t addr = base + 0x1A2B3C;  // Will break on update
+```
+
+### Step 5: Test Each Feature
+
+After updating, systematically test each feature:
+
+1. **Connectivity** — does the menu open?
+2. **Toggle features** — do they activate without crash?
+3. **ESP/Chams** — do overlays/materials apply?
+4. **Aimbot** — does targeting work?
+
+### Keeping Offsets Stable
+
+Some strategies to minimize update breakage:
+
+- **Hook abstract interfaces** rather than concrete classes
+- **Use method signatures** (Il2CppGetMethodOffset with full signature) instead of names
+- **Avoid hooking constructors** (often change between versions)
+- **Hook Update/LateUpdate** on well-established classes
+
+---
+
+## Section 20: Advanced Debugging Techniques
+
+### Reading Logs
+
+All logs go to `/storage/emulated/0/Download/logs/injectarm_log_*.txt`. Read them with:
+```bash
+cat /storage/emulated/0/Download/logs/injectarm_log_*.txt | tail -100
+```
+
+### Adding Custom FBLOG
+
+```cpp
+FBLOG("MyTag", "value=%d str=%s", intValue, strValue);
+```
+
+### Using LLDB for Dynamic Analysis
+
+Attach lldb to the game process:
+```bash
+adb attach <pid>
+breakpoint set --name PlayerScript.Update
+breakpoint list
+```
+
+### Common Log Messages and What They Mean
+
+| Log | Meaning |
+|-----|---------|
+| `Chams applied=N` | Chams successfully applied to N renderers |
+| `Chams renderer=0x0` | Renderer component not found — wrong offset |
+| `hook failed: class not found` | Class name mismatch — check dump.cpp |
+| `gLocalPlayer=0x0` | Local player not yet discovered |
+| `refresh: found=N` | Player discovery found N players |
+
+### Memory Inspection
+
+Use `/proc/self/maps` to find loaded libraries:
+```bash
+cat /proc/self/maps | grep libil2cpp
+```
+
+### Null Pointer Checklist
+
+When encountering nullptr crashes:
+1. Is the target object valid? (check with `__this != nullptr`)
+2. Is the component present? (try alternative offsets)
+3. Is the method being called? (add FBLOG at entry)
+4. Is the player in the correct state? (not dead, not spectators)
+
+### Safe Access Pattern
+
+```cpp
+if (__this != nullptr) {
+    auto renderer = __this->GetComponent<Unity::Renderer*>(0x30);
+    if (renderer != nullptr) {
+        auto materials = renderer->GetMaterials();
+        if (materials != nullptr && materials->get_Count() > 0) {
+            // Safe to access materials
+        }
+    }
+}
+```
+
+---
+
+## Section 21: Complete Feature Walkthrough — Adding a New Feature
+
+Let's add feature 63 (SpamChat) that automatically sends chat messages.
+
+### Step 1: Add FeatureId
+
+In `GameFeatureHook.h` or the enum section:
+```cpp
+// Add after EspColor=62
+SpamChat=63,
+FeatureCount=64  // Update total count
+```
+
+### Step 2: Add Feature State
+
+In `GameFeatureHook.cpp`:
+```cpp
+// Add to featureStates array initialization
+bool featureStates[FeatureCount] = { false };
+```
+
+### Step 3: Add Hook
+
+```cpp
+static void playerSendChat(Unity::CGameObject* __this, const MethodInfo* method) {
+    if (getFeatureBool(SpamChat)) {
+        // Send spam message
+        auto text = Il2CppString::Create("Hello from cheat!");
+        // Call the original send chat method
+        oldPlayerSendChat(__this, method);
+    } else {
+        oldPlayerSendChat(__this, method);
+    }
+}
+```
+
+### Step 4: Register in resolveFunctions
+
+```cpp
+static HookSpec resolveFunctions[] = {
+    // ... existing entries ...
+    { "PlayerChat", "SendMessage", "void SendMessage(String)", playerSendChat, nullptr },
+};
+```
+
+### Step 5: Add UI in Menu.java
+
+```java
+// In populateFeatures or appropriate category
+View spamChatToggle = createToggle(63, "Spam Chat", false);
+categoryContainer.addView(spamChatToggle);
+```
+
+### Step 6: Test
+
+1. Build and deploy
+2. Enable SpamChat toggle
+3. Send a chat message manually
+4. Verify spam message is sent
+
+### Step 7: Refine
+
+Based on testing, you may need to:
+- Add delay between spam messages
+- Add toggle for spam message content
+- Handle rate limiting
+
+---
+
+## Appendix: Quick Reference Cheat Sheet
+
+### Common Hook Targets
+| Class | Method | Purpose |
+|-------|--------|---------|
+| PlayerScript | Update | Every frame logic |
+| PlayerScript | LateUpdate | Post-update logic |
+| PlayerScript | OnEnable | Enable/disable events |
+| PlayerProjectile | CreateShot | Weapon firing |
+| PlayerHealth | TakeDamage | Damage handling |
+| CameraScript | Update | Camera control |
+
+### Logging
+```cpp
+FBLOG("Tag", "format %d", value);
+```
+Output: `/storage/emulated/0/Download/logs/injectarm_log_*.txt`
+
+### Feature Toggles
+```cpp
+if (getFeatureBool(FeatureId::SomeFeature)) {
+    // Feature is enabled
+}
+```
+
+### Getting Methods
+```cpp
+Il2CppGetMethodOffset("ClassName", "MethodName", 0);
+Il2CppGetMethodInfo("ClassName", "MethodName", "void Method()");
+```
+
+### Getting Fields
+```cpp
+Il2CppGetFieldOffset("ClassName", "fieldName");
+```
+
+### Creating Objects
+```cpp
+auto obj = Il2CppCreateClassInstance("ClassName");
+auto str = Il2CppString::Create("Hello");
+```
+
+### Checkpoints
+- Always check `__this != nullptr` before accessing
+- Always check component exists before using
+- Use `oldX(__this, method)` to call original
+- Log entry/exit of hook functions for debugging
+- Test features individually before combining
+
