@@ -7,6 +7,13 @@
         android:background="@color/obsidian_bg"
         tools:context=".view.main.MainActivity">
 
+    <include
+            android:id="@+id/toolbar_layout"
+            layout="@layout/view_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Background gradient overlay -->
     <View
             android:id="@+id/gradient_overlay"
