@@ -1,356 +1,763 @@
-# Туториал: свой чит на основе injectARM+
+# injectARM+ — полный гайд
 
-> ⚠️ **Только для обучения.** Модификация онлайн-игр нарушает правила сервисов, может нарушать
-> закон и приводит к бану. Используй материал на своих приложениях/приватных серверах и только там,
-> где у тебя есть разрешение. Автор проекта не несёт ответственности за твои действия.
-
-Этот документ объясняет, как устроен `injectARM+` и как на его основе собрать собственный чит:
-от кнопки в плавающем меню до хука метода в IL2CPP-игре.
+> Только для обучения. Запрещено использовать в онлайн-играх.
 
 ---
 
-## 1. Как это работает (общая схема)
+## Содержание
+
+1. [Архитектура — как всё устроено](#1-архитектура)  
+2. [Сборка](#2-сборка)  
+3. [Протокол](#3-протокол)  
+4. [Добавление фичи от кнопки до хука](#4-добавление-фичи)  
+5. [Поиск оффсетов](#5-поиск-оффсетов)  
+6. [Отладка и диагностика](#6-отладка)  
+7. [GUI: как перекрасить и добавить элемент](#7-gui)  
+8. [SnowView — анимированный фон](#8-snowview)  
+9. [Чек-лист при добавлении фичи](#9-чеклист)  
+10. [Типичные ошибки](#10-типичные-ошибки)
+
+---
+
+## 1. Архитектура
+
+### 1.1 Два процесса
+
+Проект работает в **двух отдельных процессах Android**:
 
 ```
- ┌──────────────────────────────┐        unix socket "injectarmplus"        ┌───────────────────────────────┐
- │  UI (Java)                   │  Request{Mode,value,boolean,intValue,     │  Нативка в процессе игры       │
- │  app/.../support/Menu.java   │            package}                       │  Bcore/src/main/cpp/Server     │
- │  Preferences.Changes(...)    │  ───────────────────────────────────────▶ │  Server.cpp → applyFeatureChange│
- └──────────────┬───────────────┘                                           └───────────────┬───────────────┘
-                │ JNI                                                                        │ DobbyHook
-                ▼                                                                            ▼
- ┌──────────────────────────────┐                                           ┌───────────────────────────────┐
- │  JNI-клиент                  │                                           │  Хуки IL2CPP                   │
- │  app/src/main/jni/Client     │                                           │  Bcore/.../Hook/GameFeatureHook│
- │  Client.cpp → Send()         │                                           │  getFeatureBool(...) в хуках   │
- └──────────────────────────────┘                                           └───────────────────────────────┘
+ПРОЦЕСС 1: BlackBox (приложение-инжектор)
+├── Menu.java          — плавающее меню (UI)
+├── Preferences.java   — SharedPreferences + JNI-мост
+├── IceSwitch.java     — кастомный toggle
+├── SnowView.java      — анимированный фон
+├── Launcher.java      — Service, запускает меню
+└── JNI-клиент: app/src/main/jni/Client/Client.cpp
+    └── Send(Request) → unix-сокет "injectarmplus"
+
+                        unix domain socket
+                                │
+                                ▼
+ПРОЦЕСС 2: Игра в BlackBox (виртуализированная)
+├── Сервер: Bcore/src/main/cpp/Server/Server.cpp
+│   └── recv(Request) → applyFeatureChange()
+├── Хуки: Bcore/src/main/cpp/Hook/GameFeatureHook.cpp
+│   └── DobbyHook() — перехват IL2CPP-методов
+│       getFeatureBool(id) — проверка состояния фичи
+└── SDK: Bcore/src/main/cpp/SDK/Unity/Il2Cpp.h
+    └── Il2CppGetMethodOffset / Il2CppGetFieldOffset / Il2CppGetMethodInfo
 ```
 
-Ключевая идея: **UI и чит живут в разных процессах**. Меню — обычное Android-приложение с overlay,
-а хук-библиотека загружается внутрь виртуализированной игры (`BlackBox`). Общаются они по
-локальному unix-сокету. Поэтому меню не падает вместе с игрой, а фичи можно включать/выключать
-на лету.
+**Почему сокет?** Меню живёт в своём процессе и не падает вместе с игрой.
+Сокет — простой и надёжный способ межпроцессного общения через ядро Android.
+
+### 1.2 Жизненный цикл
+
+```
+BlackBox загружает игру
+  → dlopen("libinjectarmplus.so")        (в процесс игры)
+    → JNI_OnLoad(vm)
+      → installGameHooks(vm)
+        → ждёт gIl2CppReady (сигнал: il2cpp_init произошёл)
+        → resolveFunctions()              ← резолвит ВСЕ адреса методов
+        → tryInstallHooks()               ← ставит отложенные хуки через Dobby
+
+Одновременно (в процессе BlackBox):
+Launcher.onCreate()
+  → new Menu(this)
+  → handler.postDelayed(startMenu, 5000)  ← показывает через 5 сек
+  → connectThread.start()
+      → menu.connectServer() → InitServer() → startClient()
+        → unix-сокет "injectarmplus"
+        → send(InitMode)
+```
+
+### 1.3 Жизненный цикл одной фичи
+
+```
+Пользователь в меню:
+  Toggle → Preferences.changeFeatureBool(name, id, true)
+    → Preferences.Changes(ctx, id, name, 0, true, null)  [JNI]
+      → Client.Changes(JNIEnv*, jclass, ..., id, boolean=true)
+        → Request req{HackMode, id, true, 0}
+        → Send(HackMode, id, true, 0) → socket.send(req) → recv(resp)
+
+В процессе игры:
+  ServerThread: recv(req) → isTargetRequest? → applyFeatureChange(id, true, 0)
+    → applyFeatureChange():
+        switch (id):
+            case FeatureNoDeath:
+              gNoDeath.store(true)
+              requestHooks(kHookDamage | kHookDie)
+              → gPendingHooks |= kHookDamage | kHookDie
+              → tryInstallHooks(): DobbyHook(addrApplyDamage, die_hook, &oldDie)
+        ← Response{true}
+
+Когда игра вызывает PlayerScript.ApplyDamage():
+  → die_hook(instance, method):
+      if (getFeatureBool(FeatureNoDeath)) return;  // блочим
+      oldDie(instance, method);                     // или оригинал
+```
+
+### 1.4 Центральные файлы
+
+| Файл | Роль | Ключевые функции |
+|------|------|-----------------|
+| `GameFeatureHook.cpp` | Ядро читов (~2800 строк) | applyFeatureChange, getFeatureBool, requestHooks, resolveFunctions, хуки |
+| `GameFeatureHook.h` | Публичный API | installGameHooks(vm), applyFeatureChange, getFeatureBool |
+| `Server.cpp` | Сокет-сервер в игре | serverThread, applyRequest |
+| `protocol.h` | Типы Request/Response | Mode, Request, INJECT_TARGET_PACKAGE |
+| `Client.cpp` | JNI-привязки, сокет-клиент | Changes, GetFeatureList, JNINativeMethod таблицы |
+| `Menu.java` | UI меню | buildCategoryViews, Toggle, Slider, Spinner, цветовая схема |
+| `SnowView.java` | Анимация фона | onDraw, onSizeChanged, Flake |
+| `Preferences.java` | Хранение настроек | changeFeatureBool/Int, loadPrefBool/Int, нативный Changes() |
+
+### 1.5 FeatureId — строгая связка
+
+В `GameFeatureHook.cpp`:
+
+```cpp
+enum FeatureId {
+    FeatureNoDeath = 0,
+    FeatureInfiniteAmmo = 1,
+    FeatureNoRecoil = 2,
+    // ... до FeatureEsp = 10, FeatureAimbot = 11 ...
+    FeatureCount = 63,
+};
+```
+
+В `Client.cpp` функция `GetFeatureList()` возвращает массив строк **в том же порядке**:
+
+```cpp
+const char* features[] = {
+    OBFUSCATE("Toggle_No death"),        // [0]  → FeatureNoDeath
+    OBFUSCATE("Toggle_Infinite ammo"),  // [1]  → FeatureInfiniteAmmo
+    OBFUSCATE("Toggle_No recoil"),      // [2]  → FeatureNoRecoil
+    // ...
+    OBFUSCATE("Toggle_ESP"),            // [10] → FeatureEsp
+    OBFUSCATE("Toggle_Aimbot"),         // [11] → FeatureAimbot
+    // ...
+};
+```
+
+**Индекс строки == FeatureId.** Если добавить фичу под ID=63, её строка должна
+быть 64-й в массиве (индекс 63).
+
+В `Menu.java` массив `CATEGORY_INDEXES` определяет, какие ID в какой категории:
+
+```java
+final int[][] CATEGORY_INDEXES = {
+    // COMBAT
+    {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8},
+    // VISUALS
+    {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50},
+    // WEAPONS
+    {1, 2, 3, 4, 12, 13, 9},
+    // MOVE
+    {7, 32, 6, 15, 17, 16, 5, 25, 33},
+    // PLAYER
+    {0, 14, 23, 28, 24, 20, 21, 18, 19},
+    // MISC
+    {27, 51, 22, 60}
+};
+```
 
 ---
 
-## 2. Карта модулей
-
-| Путь | Роль |
-|------|------|
-| `app/src/main/java/com/android/support/Menu.java` | Плавающее меню: вёрстка, категории, переключатели |
-| `app/src/main/java/com/android/support/Preferences.java` | Хранилище настроек + `native Changes(...)` |
-| `app/src/main/java/com/android/support/SnowView.java` | Анимированный фон панели (liquid glass) |
-| `app/src/main/java/com/android/support/IceSwitch.java` | Кастомный переключатель on/off |
-| `app/src/main/java/com/android/support/Launcher.java` | Service, который поднимает меню и коннект |
-| `app/src/main/jni/Client/Client.cpp` | Регистрирует JNI-методы, шлёт `Request` в сокет |
-| `app/src/main/jni/Client/Sources/Socket/` | Клиентский сокет |
-| `Bcore/src/main/cpp/Server/Server.cpp` | Серверная сторона сокета в процессе игры |
-| `Bcore/src/main/cpp/Server/Sources/Socket/protocol.h` | Общий протокол (`Request`/`Response`, режимы) |
-| `Bcore/src/main/cpp/Hook/GameFeatureHook.cpp` | Все фичи: состояние, хуки, применение |
-| `Bcore/src/main/cpp/SDK/Unity/Il2Cpp.h` | Хелперы `Il2CppGetMethodOffset`, `...FieldOffset` и т.д. |
-| `Bcore/src/main/cpp/Utils/FbLog.h` | Логи `FBLOG` (тег `InjectLog`) |
-| `app/src/main/jni/Android.mk` | Сборка нативной части меню |
-| `Bcore/src/main/cpp/Android.mk` | Сборка нативной части хука |
-
----
-
-## 3. Сборка
+## 2. Сборка
 
 ```bash
-# APK-инжектор (меню)
+# APK инжектора (меню + JNI-клиент)
 ./gradlew :app:assembleDebug
 
-# нативные библиотеки собираются через NDK при сборке app/Bcore
-# (нужны Android NDK + CMake/nkd-build, см. build.gradle модулей)
+# Проверка синтаксиса натива (без полной сборки)
+cd Bcore/src/main/cpp
+ndk-build -B V=1
 ```
 
-Целевой пакет задаётся в одном месте — `Bcore/src/main/cpp/Server/Sources/Socket/protocol.h`:
+Целевой пакет задаётся в одном месте:
 
-```c
+```cpp
+// Bcore/src/main/cpp/Server/Sources/Socket/protocol.h
 #define INJECT_TARGET_PACKAGE "com.Nobodyshot.kuboom"
 ```
 
-Меняешь игру — меняешь эту строку и набор хуков.
+Меняется только там — и сокет начинает работать с другой игрой.
 
 ---
 
-## 4. Протокол
+## 3. Протокол
 
-Файл `protocol.h`:
-
-```c
+```cpp
+// protocol.h
 #define INJECT_SOCKET_NAME  "injectarmplus"
 #define INJECT_TARGET_PACKAGE "com.Nobodyshot.kuboom"
 
-enum Mode { InitMode = -1, HackMode = -2, StopMode = -3 };
+enum Mode {
+    InitMode = -1,   // инициализация
+    HackMode = -2,   // применить фичу
+    StopMode = -3,   // завершение
+};
 
 struct Request {
-    int  Mode;         // Init / Hack / Stop
-    int  value;        // номер фичи (FeatureId) в HackMode
-    bool boolean;      // вкл/выкл для Toggle
-    int  intValue;     // число для SeekBar/Spinner/ColorPicker
-    char package[64];  // пакет, для которого предназначен запрос
+    int  Mode;           // Init / Hack / Stop
+    int  value;          // FeatureId
+    bool boolean;        // вкл/выкл (для Toggle)
+    int  intValue;       // значение (для SeekBar/Spinner)
+    char package[64];   // целевой пакет
 };
 
 struct Response { bool Success; };
 ```
 
-- Клиент (`Send`) шлёт `Request`, ждёт `Response`.
-- Сервер проверяет `package == INJECT_TARGET_PACKAGE`, иначе игнорирует/отвечает `false`.
-- `InitMode` — «я подключился», `StopMode` — «отключись и заверши поток».
+Клиент шлёт `Request` → сервер проверяет `package == INJECT_TARGET_PACKAGE` →
+если `HackMode` — вызывает `applyFeatureChange(value, boolean, intValue)` →
+отвечает `Response{true/false}`.
 
 ---
 
-## 5. Путь одной фичи (от кнопки до хука)
+## 4. Добавление фичи
 
-1. **UI** (`Menu.java`) рисует строку и при действии вызывает
-   `Preferences.changeFeatureBool/Int(...)`.
-2. **Preferences.java** дергает нативный `Changes(context, fNum, fName, value, bool, str)`.
-3. **Client.cpp → Changes()** формирует `Request` и вызывает `Send(HackMode, featNum, boolean, value)`.
-4. **Socket** доставляет `Request` в процесс игры.
-5. **Server.cpp** ловит запрос, проверяет пакет и вызывает
-   `injectarmplus::applyFeatureChange(feature, enabled, value)`.
-6. **GameFeatureHook.cpp**:
-   - сохраняет состояние в `std::atomic` (`gAimbot`, `gNoDeath`, ...);
-   - при включении зовёт `requestHooks(...)` — ставит нужные хуки через Dobby;
-   - хук-функция читает `getFeatureBool(FeatureId)` и меняет поведение, вызывая оригинал через `oldX(instance, method)`.
+Разберём на примере **GodMode** (отключение любого урона, аналог NoDeath).
 
----
+### 4.1 GameFeatureHook.cpp
 
-## 6. Таблица Feature ID
-
-Номер фичи = её индекс в массиве `features[]` в `Client.cpp::GetFeatureList` и он же `FeatureId`
-в `GameFeatureHook.cpp`. **Порядок обязан совпадать.**
-
-| ID | Фича | ID | Фича |
-|----|------|----|------|
-| 0 | No death | 32 | Jump multiplier (SeekBar) |
-| 1 | Infinite ammo | 33 | Underground depth (SeekBar) |
-| 2 | No recoil | 34 | Aim bone (Spinner) |
-| 3 | No spread | 35 | ESP line |
-| 4 | Fast reload | 36 | ESP box |
-| 5 | No fall damage | 37 | Silent aim 360 |
-| 6 | Super jump | 38 | Silent aim screen FOV |
-| 7 | Speed multiplier | 39 | Silent aim LOS |
-| 8 | Damage multiplier | 40 | Aim FOV |
-| 9 | Weapon damage | 41 | Screen radius |
-| 10 | ESP | 42 | ESP name |
-| 11 | Aimbot | 43 | ESP health |
-| 12 | Rapid fire | 44 | ESP weapon |
-| 13 | Always silenced | 45 | ESP skeleton |
-| 14 | Auto respawn | 46 | ESP distance |
-| 15 | Fly hack | 47 | ESP radar |
-| 16 | Climb jumping | 48 | Radar range |
-| 17 | Fly speed | 49 | Chams |
-| 18 | Spin bot | 50 | Black sky |
-| 19 | Spin speed | 51 | Device spoofer |
-| 20 | Giant enemy | 52 | ESP offscreen arrows |
-| 21 | Giant size | 53 | ESP outline |
-| 22 | Anti-cheat bypass | 54 | Line position |
-| 23 | Unlocked skins | 55 | ESP teammates |
-| 24 | TeleKill | 56 | Aimbot FOV circle |
-| 25 | Underground | 57 | Aim smoothing |
-| 26 | Auto fire aim | 58 | Crosshair |
-| 27 | Killfeed spoofer | 59 | FPS counter |
-| 28 | Teleport player | 60 | Watermark |
-| 29 | ESP distance | 61 | Camera FOV |
-| 30 | Aim distance | 62 | ESP color |
-| 31 | Auto fire delay | | |
-
-`FeatureCount = 63` — не забывай увеличивать при добавлении новой фичи.
-
----
-
-## 7. Добавляем новую фичу (пример)
-
-Допустим, хотим `No death`-подобную фичу «God mode» (пример абстрактный, показываю все слои).
-
-### 7.1. Регистрируем ID в нативке
-
-`Bcore/src/main/cpp/Hook/GameFeatureHook.cpp`:
+**ID в enum:**
 
 ```cpp
 enum FeatureId {
     // ... существующие ...
-    FeatureGodMode = 63,   // новый номер
-    FeatureCount = 64,     // было 63 → стало 64
+    FeatureGodMode = 63,   // новый ID
+    FeatureCount = 64,    // было 63
 };
 ```
 
-### 7.2. Состояние + apply + get
+**Атомик-состояние:**
 
 ```cpp
 std::atomic<bool> gGodMode(false);
-
-void applyFeatureChange(int feature, bool enabled, int value) {
-    switch (feature) {
-        // ...
-        case FeatureGodMode:
-            gGodMode.store(enabled);
-            if (enabled) requestHooks(kHookDamage);   // или свой бит
-            break;
-    }
-}
-
-bool getFeatureBool(int feature) {
-    switch (feature) {
-        // ...
-        case FeatureGodMode: return gGodMode.load();
-    }
-    return false;
-}
 ```
 
-### 7.3. Хук метода IL2CPP
-
-Паттерн сигнатуры: `void hook(void* instance, const MethodInfo* method)`,
-оригинал — `oldX(instance, method)`.
+**applyFeatureChange:**
 
 ```cpp
-void (*oldApplyDamage)(void*, int, const MethodInfo*) = nullptr; // под свою сигнатуру
+case FeatureGodMode:
+    gGodMode.store(enabled);
+    if (enabled) requestHooks(kHookDamage);
+    break;
+```
+
+**getFeatureBool:**
+
+```cpp
+case FeatureGodMode: return gGodMode.load();
+```
+
+**Хук-функция:**
+
+```cpp
+void (*oldApplyDamage)(void*, int, const MethodInfo*) = nullptr;
 
 void godModeDamage(void* instance, int amount, const MethodInfo* method) {
     if (getFeatureBool(FeatureGodMode)) return;   // гасим урон
-    oldApplyDamage(instance, amount, method);
+    oldApplyDamage(instance, amount, method);     // или оригинал
 }
 ```
 
-Зарегистрируй адрес и хук:
+**HookSpec:**
 
 ```cpp
-void* addrApplyDamage = nullptr; // уже есть в проекте для kHookDamage
+// addrApplyDamage должен быть зарезолвлен в resolveFunctions()
+void* addrApplyDamage = nullptr;
 
-HookSpec gHookSpecs[] = {
+{kHookDamage, &addrApplyDamage,
+ reinterpret_cast<void*>(godModeDamage),
+ reinterpret_cast<void**>(&oldApplyDamage)},
+```
+
+**Адрес в resolveFunctions():**
+
+```cpp
+void resolveFunctions() {
     // ...
-    {kHookDamage, &addrApplyDamage,
-     reinterpret_cast<void*>(godModeDamage),
-     reinterpret_cast<void**>(&oldApplyDamage)},
+    addrApplyDamage = resolveGame("PlayerScript", "ApplyDamage", 1);
+    //                                         ^класс   ^метод  ^argc
+    FBLOG("resolveGame(ApplyDamage) = %p", addrApplyDamage);
+}
+```
+
+### 4.2 Client.cpp
+
+**Строка в GetFeatureList() — строго в конец массива (индекс 63):**
+
+```cpp
+const char* features[] = {
+    // ... все 63 существующие строки ...
+    // FeatureId=63:
+    OBFUSCATE("Toggle_God mode"),
 };
 ```
 
-И резолвинг адреса в `resolveFunctions()`:
+Форматы строк:
 
-```cpp
-addrApplyDamage = resolveGame("PlayerScript", "ApplyDamage", 1); // подставь реальные класс/метод/аргументы
+```
+Toggle_<Название>                       — переключатель
+Toggle_<Название>?TRUE                  — включён по умолчанию
+SeekBar_<Название>_<min>_<max>          — слайдер
+Spinner_<Название>_<a,b,c>              — выпадающий список
+ColorPicker_<Название>                  — выбор цвета
+Info_<Текст>                            — текст (underscores вместо пробелов)
 ```
 
-> Оффсеты лучше искать динамически (`Il2CppGetMethodOffset`), а не хардкодить
-> `libil2cpp.so + 0x...` — бинарники игры обновляются.
+### 4.3 Menu.java
 
-### 7.4. Регистрируем фичу в UI
-
-`app/src/main/jni/Client/Client.cpp` → `GetFeatureList()` — **добавь строку В КОНЕЦ** (если это
-новый ID = 63), иначе сместятся все номера:
-
-```cpp
-OBFUSCATE("Toggle_God mode"),
-```
-
-Формат строки задаёт тип контрола:
-- `"Toggle_<Название>"` — on/off;
-- `"Toggle_<Название>?TRUE"` — включён по умолчанию;
-- `"SeekBar_<Название>_<min>_<max>"` — слайдер;
-- `"Spinner_<Название>_<a,b,c>"` — выбор;
-- `"ColorPicker_<Название>"` — цвет.
-
-### 7.5. Показываем в категории
-
-`Menu.java` → массив `CATEGORY_INDEXES` (по 6 категориям). Добавь `63` в нужную категорию,
-например в `PLAYER` (`{0,14,23,28,24,20,21,18,19}` → добавь `63`).
-
-Готово: кнопка в меню → `Preferences.Changes(63,...)` → сокет → `applyFeatureChange(63,...)` →
-хук `godModeDamage` начнёт отрабатывать.
-
----
-
-## 8. Поиск методов/полей (IL2CPP)
-
-`Bcore/src/main/cpp/SDK/Unity/Il2Cpp.h` даёт:
-
-```cpp
-void* Il2CppGetMethodOffset(const char* image, const char* namespaze,
-                            const char* klass, const char* name, int argc);
-void* Il2CppGetMethodInfo(const char* image, const char* namespaze,
-                          const char* klass, const char* name, int argc);
-size_t Il2CppGetFieldOffset(const char* image, const char* namespaze,
-                            const char* klass, const char* field); // (size_t)-1 при ошибке
-```
-
-Пример из проекта:
-
-```cpp
-isLocalPlayer = reinterpret_cast<bool(*)(void*, const MethodInfo*)>(
-    resolveGame("PlayerScript", "get_islocal", 0));
-```
-
-- `argc` — число **параметров метода** (для свойства `get_x` обычно 0).
-- Для Unity-классов используй `resolveCore(...)` (пробует `UnityEngine.CoreModule` и легаси `UnityEngine`).
-- Для полей — `Il2CppGetFieldOffset`, а не магические числа. Если поле пустое (`0x0`/`-1`),
-  ищи альтернативу через свойства/компоненты.
-
-Диагностика:
-- `FILE /proc/self/maps | grep libil2cpp.so` — загружена ли игра-библиотека;
-- логи `FBLOG` → `/storage/emulated/0/Download/logs/injectarm_log_*.txt`.
-
----
-
-## 9. Отладка и логи
-
-```cpp
-#include "Utils/FbLog.h"
-FBLOG("silent-aim -> target=%p", target);   // пишется с тегом InjectLog
-```
-
-- Логи складываются в `Download/logs/injectarm_log_<дата>.txt` (экспорт в
-  `app/src/main/java/.../util/LogExporter.kt`).
-- `Menu.Diag()` возвращает строку вида `sock:1` — состояние сокета.
-- Проверять состояние лучше по логам: «hook failed», «server bad req», «local changed».
-
-Типичные проблемы:
-
-| Симптом | Причина |
-|---------|---------|
-| Кнопка жмётся, эффекта нет | номер фичи в `GetFeatureList` не совпадает с `FeatureId` |
-| `hook failed bit=...` | метод не найден / неверный `argc` / сменился билд игры |
-| ESP мигает | локальный игрок определяется неверно (см. `LocalUpdate`) |
-| Крэш при выходе из матча | объекты сцены уничтожаются — чисти списки игроков |
-| `sock:0` | сервер не поднялся / не тот пакет / процесс игры не запущен |
-
----
-
-## 10. Внешний вид (liquid glass)
-
-Тема меняется в `Menu.java` (блок «Here you can easily change the appearance»):
+**ID в категорию:**
 
 ```java
-int ACCENT       = Color.parseColor("#6FE3FF");
-int ACCENT_2     = Color.parseColor("#7A7CFF");
-int ROW_BG       = Color.parseColor("#3D14212D"); // полупрозрачные карточки
-int PANEL_BORDER = Color.parseColor("#55AEEBFF");
-int MENU_CORNER  = 26;                             // крупные радиусы = «стекло»
+// CATEGORY_INDEXES — в нужную категорию, например PLAYER:
+{0, 14, 23, 28, 24, 20, 21, 18, 19, 63},  // 63 = GodMode
 ```
 
-- `SnowView.java` рисует анимированный фон (градиент + всплывающие блики). Цвета — там же.
-- `IceSwitch.java` — кастомный переключатель; акцент берётся из `Menu`.
-- «Стеклянность» = полупрозрачные заливки (`#3D...`, `#55...`), светлый бордер и большие радиусы.
+### 4.4 Отладка после сборки
+
+1. Запусти игру через BlackBox
+2. Открой меню (кнопка ◉)
+3. Проверь `Diag()` → `sock:1` (сокет подключен)
+4. Включи GodMode → в логе:
+
+```
+server req mode=-2 feat=63 b=1
+applyFeatureChange feat=63 enabled=1 value=0
+```
+
+5. Если `hook failed` — адрес не найден. Добавь:
+
+```cpp
+FBLOG("resolveGame(ApplyDamage) = %p", addrApplyDamage);
+```
 
 ---
 
-## 11. Чек-лист добавления фичи
+## 5. Поиск оффсетов
 
-- [ ] Новый `FeatureId` (и `FeatureCount++`).
-- [ ] `std::atomic` состояния.
-- [ ] `applyFeatureChange` (сохранить + `requestHooks`).
-- [ ] `getFeatureBool` (вернуть состояние).
-- [ ] Хук-функция + `oldX` + `HookSpec` + адрес в `resolveFunctions`.
-- [ ] Строка в `GetFeatureList` (в конец, порядок = ID).
-- [ ] ID в `CATEGORY_INDEXES` (Menu.java).
-- [ ] Собрать, включить, снять лог, проверить отсутствие `hook failed`.
+### 5.1 Главный принцип
+
+**НИКОГДА** не хардкодь адреса:
+
+```cpp
+void* addr = (void*)(0x7a4f2e1234ULL);  // ломается при каждом обновлении
+```
+
+**ВСЕГДА** используй динамический поиск:
+
+```cpp
+void* addr = Il2CppGetMethodOffset(kGameImage, "", "PlayerScript", "ApplyDamage", 1);
+```
+
+При обновлении игры адрес меняется, но имя метода остаётся (почти всегда).
+
+### 5.2 Инструменты
+
+| Инструмент | Назначение |
+|-----------|-----------|
+| **IL2CPP Dumper** (Perfare) | Дамп всех классов/методов/полей |
+| **dnSpy / ILSpy / Rider** | Декомпиляция C#-кода |
+| **GameGuardian** | Поиск значений в живом процессе |
+| **Frida** | Хуки на лету без перекомпиляции |
+| **IDA Pro / Ghidra** | Статический анализ libil2cpp.so |
+
+### 5.3 IL2CPP Dumper — пошагово
+
+```bash
+# 1. Забрать с устройства
+adb pull /data/app/com.Nobodyshot.kuboom/lib/arm64/libil2cpp.so ./
+adb pull /data/app/com.Nobodyshot.kuboom/files/global-metadata.dat ./
+
+# 2. На ПК (Python 3.8+)
+git clone https://github.com/Perfare/Il2CppDumper.git
+cd Il2CppDumper
+python Il2CppDumper.py ./libil2cpp.so ./global-metadata.dat ./output
+
+# 3. Смотреть
+cd output
+# dummyDll/Assembly-CSharp.dll — открыть в dnSpy
+# script.json — адреса
+```
+
+### 5.4 Как искать метод
+
+1. Открываешь `dummyDll/Assembly-CSharp.dll` в dnSpy
+2. Ищешь класс `PlayerScript`
+3. Смотришь методы:
+
+```
+PlayerScript : MonoBehaviour
+  bool get_islocal()              // property, 0 args
+  void LocalUpdate()               // 0 args
+  void Update()                    // 0 args
+  void ApplyDamage(int amount)     // 1 arg
+  void Die()                       // 0 args
+  float health                     // field
+```
+
+4. В `script.json` смотришь адрес (RVA).
+
+### 5.5 Как использовать адрес
+
+```cpp
+// Il2CppGetMethodOffset(image, namespace, class, method, argc)
+void* addr = Il2CppGetMethodOffset(
+    kGameImage,          // = "GameAssembly"
+    "",                  // namespace (пусто для большинства)
+    "PlayerScript",      // класс
+    "ApplyDamage",       // метод
+    1                    // argc — число параметров
+);
+
+// Il2CppGetMethodInfo — больше инфы
+const MethodInfo* mi = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "ApplyDamage", 1);
+if (mi != nullptr) {
+    void* addr = reinterpret_cast<void*>(mi->methodPointer);
+}
+
+// Il2CppGetFieldOffset — для полей
+size_t offset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", "health");
+if (offset == (size_t)-1) {
+    // не найдено — попробуй другое имя
+}
+```
+
+### 5.6 Как искать поле
+
+В dnSpy: клик на поле `health` → offset (например `0x1A4`).
+
+```cpp
+size_t offset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", "health");
+// offset == (size_t)-1 если не найдено
+int hp = *(int*)((char*)playerScript + offset);
+```
+
+### 5.7 Если имя не совпадает
+
+```cpp
+// Пробуем разные варианты
+resolveGame("PlayerScript", "ApplyDamage", 1);
+resolveGame("PlayerScript", "ApplyDmg", 1);
+resolveGame("CharacterController", "ApplyDamage", 1);
+
+// Для свойств — prefix "get_"
+resolveGame("PlayerScript", "get_health", 0);   // getter, 0 args
+resolveGame("PlayerScript", "set_health", 1);   // setter, 1 arg
+```
 
 ---
 
-## 12. Правовая заметка
+## 6. Отладка и диагностика
 
-Проект демонстрирует техники виртуализации, JNI и IL2CPP-хукинга. Используй их для
-исследований, обучения и собственных приложений. Читерство в чужих онлайн-играх нарушает
-пользовательское соглашение и законодательство в ряде стран.
+### 6.1 Логи
+
+Все логи через `FBLOG` (тег `InjectLog`):
+
+```cpp
+FBLOG("godMode: enabled=%d", enabled);
+FBLOG("resolveGame(ApplyDamage) = %p", addr);
+FBLOG("hook failed bit=%llu target=%p", ...);
+```
+
+Файл: `/storage/emulated/0/Download/logs/injectarm_log_YYYYMMDD_HHMMSS.txt`
+
+```bash
+# На устройстве
+adb shell "ls -t /storage/emulated/0/Download/logs/ | head -3"
+adb pull /storage/emulated/0/Download/logs/injectarm_log_20261206_095944.txt
+
+# В реальном времени
+adb shell "logcat -s InjectLog"
+```
+
+### 6.2 Диагностика из меню
+
+- `Diag()` → `sock:1` (подключен) или `sock:0`
+- Кнопка **Logs** (id=-200) — читает лог из `Download/logs/`
+- Кнопка **Force load menu** (id=-100) — принудительно показать меню
+
+### 6.3 Частые симптомы и решения
+
+| Симптом | Причина | Решение |
+|---------|---------|---------|
+| Toggle нажат — эффекта нет | Строка не на позиции FeatureId | GodMode строка должна быть 64-й (индекс 63) |
+| `hook failed bit=X` | `addrXxx == nullptr` | FBLOG с адресом; проверить имя класса/метода |
+| `resolveGame → 0x0` | Опечатка или неправильный argc | Смотреть в dnSpy точное имя и число параметров |
+| ESP мигает | `gLocalPlayer` определён неверно | `LocalUpdate` — authority; смотреть `local changed` |
+| Крэш при выходе из матча | Указатели стали nullptr | `refreshScenePlayers` очищает список при `found[0]==0` |
+| Chams не применяются (`head=0x0`) | Поле `+0x508` пустое | Использовать `skin=+0x500` или `GetComponentsInChildren` |
+| `sock:0` | Не тот пакет | Проверить `INJECT_TARGET_PACKAGE` в protocol.h |
+
+---
+
+## 7. GUI
+
+### 7.1 Файлы UI
+
+| Файл | Роль |
+|------|------|
+| `Menu.java` | Основной layout, цветовая схема, категории |
+| `SnowView.java` | Анимированный фон (жидкое стекло) |
+| `IceSwitch.java` | Кастомный toggle-переключатель |
+| `Preferences.java` | Сохранение/загрузка настроек |
+| `Launcher.java` | Service, запускающий меню |
+
+### 7.2 Цветовая палитра (Menu.java, блок констант)
+
+```java
+int TEXT_COLOR      = Color.parseColor("#ECF8FF");   // основной текст
+int TEXT_MUTED      = Color.parseColor("#9AB7CE");     // приглушённый
+int MENU_BG_COLOR   = Color.parseColor("#33080F16");   // полупрозрачный фон
+int ACCENT          = Color.parseColor("#6FE3FF");     // светлый голубой акцент
+int ACCENT_2        = Color.parseColor("#7A7CFF");     // фиолетовый акцент
+int ACCENT_DIM      = Color.parseColor("#556FE3FF");   // приглушённый акцент
+int ROW_BG          = Color.parseColor("#3D14212D");   // фон карточки строки
+int ROW_BG_PRESSED  = Color.parseColor("#66203345");   // нажатая строка
+int ROW_BORDER      = Color.parseColor("#33AEEBFF");    // граница строки
+int PANEL_BORDER    = Color.parseColor("#55AEEBFF");   // граница панели
+int BtnON           = Color.parseColor("#2EE59D");     // toggle ON
+int BtnOFF          = Color.parseColor("#4A2730");      // toggle OFF
+```
+
+Формат: `#AARRGGBB`. Меняешь hex — меняется тема.
+
+### 7.3 Размеры и радиусы
+
+```java
+int MENU_WIDTH    = 382;    // ширина меню (dp)
+int MENU_HEIGHT   = 220;    // высота (WRAP_CONTENT)
+int MENU_CORNER   = 26;      // радиус углов — больше = более "стеклянно"
+int OPEN_BTN_SIZE = 68;      // размер кнопки открытия
+```
+
+### 7.4 Градиенты
+
+**roundedScrim()** — фон панели:
+
+```java
+private GradientDrawable roundedScrim() {
+    GradientDrawable gd = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{
+            Color.parseColor("#5C0C1A26"),  // сверху полупрозрачный
+            Color.parseColor("#CC081018")   // снизу плотнее
+        });
+    gd.setCornerRadius(dp(MENU_CORNER));
+    gd.setStroke(dp(1), PANEL_BORDER);
+    return gd;
+}
+```
+
+**cardBackground()** — фон каждой строки:
+
+```java
+private Drawable cardBackground() {
+    GradientDrawable normal = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{Color.parseColor("#47182836"), Color.parseColor("#33101A24")});
+    normal.setCornerRadius(dp(14));
+    normal.setStroke(dp(1), ROW_BORDER);
+
+    GradientDrawable pressed = new GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[]{Color.parseColor("#7A254056"), Color.parseColor("#641A2E40")});
+    pressed.setCornerRadius(dp(14));
+    pressed.setStroke(dp(1), ACCENT_DIM);
+
+    StateListDrawable sl = new StateListDrawable();
+    sl.addState(new int[]{android.R.attr.state_pressed}, pressed);
+    sl.addState(new int[]{}, normal);
+    return sl;
+}
+```
+
+### 7.5 Как добавить элемент UI
+
+```java
+// Toggle (включатель)
+Toggle(mods, featureId, "Feature name");
+
+// Slider (ползунок)
+Slider(mods, featureId, "Speed", 1, 50, 1);  // min, max, step
+
+// Spinner (выпадающий список)
+Spinner(mods, featureId, "Aim bone", new String[]{"Head", "Chest", "Pelvis"});
+
+// Info (текстовая подсказка)
+Info(mods, "Some information text");
+
+// Button (кнопка, ID < 0 — системная)
+Button(mods, -100, "Force load menu");
+
+// Категория (заголовок группы)
+Category(mods, "WEAPONS");
+```
+
+Все элементы добавляются в одну из 6 категорий. ID фичи должен быть в
+`CATEGORY_INDEXES`.
+
+### 7.6 Новая категория
+
+1. Добавить имя:
+   ```java
+   final String[] CATEGORIES = {
+       "COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"  // + новая
+   };
+   ```
+
+2. Увеличить массивы:
+   ```java
+   LinearLayout[] categoryViews = new LinearLayout[7];  // было 6
+   TextView[] navButtons = new TextView[7];
+   ```
+
+3. Добавить массив ID:
+   ```java
+   final int[][] CATEGORY_INDEXES = {
+       {11, 26, ...},   // COMBAT
+       // ...
+       {27, 51, 22, 60, 63},  // новая категория
+   };
+   ```
+
+4. Добавить navButton в `buildCategoryViews()` по аналогии с существующими.
+
+---
+
+## 8. SnowView — анимированный фон
+
+`SnowView.java` рисует анимированный фон через `onDraw(Canvas)`.
+
+### 8.1 Архитектура
+
+```java
+// Flake[] — массив из 70 частиц
+private static class Flake {
+    float x, y, radius, speed, drift, sway, phase, alpha;
+    float twinklePhase, twinkleSpeed;
+    boolean glow;  // большие частицы светятся
+}
+
+// onDraw():
+// 1. clipPath(panelPath)       — обрезаем по форме панели
+// 2. drawRect + auroraPaint    — градиент фона
+// 3. for (flake)               — отрисовка частиц
+// 4. drawRoundRect + borderPaint — рамка панели
+// 5. postInvalidateOnAnimation() — следующий кадр
+```
+
+### 8.2 Как менять анимацию
+
+**Цвет частиц:**
+
+```java
+flakePaint.setColor(Color.parseColor("#DDF2FFFF"));  // вместо белых — голубые
+```
+
+**Число частиц:**
+
+```java
+private static final int FLAKE_COUNT = 70;  // по умолчанию 70
+```
+
+**Фон (градиент):**
+
+```java
+backgroundPaint.setShader(new LinearGradient(0, 0, 0, h,
+    new int[]{
+        Color.parseColor("#F20A1620"),  // сверху
+        Color.parseColor("#F0060B12")   // снизу
+    },
+    null, Shader.TileMode.CLAMP));
+```
+
+**Aurora (отсвет в углу):**
+
+```java
+auroraPaint.setShader(new RadialGradient(
+    w * 0.18f, 0f, Math.max(w, h) * 0.75f,
+    new int[]{
+        Color.argb(60, 111, 227, 255),
+        Color.argb(0, 111, 227, 255)
+    },
+    null, Shader.TileMode.CLAMP));
+```
+
+**Скорость падения:**
+
+```java
+mExpandedContainer.setSpeedScale(1.5f);  // быстрее (из Menu.java после создания)
+```
+
+---
+
+## 9. Чек-лист
+
+Перед коммитом проверь:
+
+- [ ] Новый `FeatureId` в enum, `FeatureCount` увеличен
+- [ ] `std::atomic` объявлен
+- [ ] `applyFeatureChange`: case + `requestHooks`
+- [ ] `getFeatureBool`: case
+- [ ] Хук-функция с правильным прототипом
+- [ ] `oldXxx` объявлен и передан в `HookSpec`
+- [ ] `addrXxx` объявлен и зарезолвлен в `resolveFunctions()`
+- [ ] `HookSpec` добавлена в `gHookSpecs`
+- [ ] Строка в `GetFeatureList()` на позиции = FeatureId
+- [ ] ID добавлен в `CATEGORY_INDEXES`
+- [ ] Собран, установлен, `sock:1`
+- [ ] Нет `hook failed` для новых хуков
+- [ ] Фича работает — проверено по логу
+
+---
+
+## 10. Типичные ошибки
+
+**1. Строка не на своём месте**
+
+Если строка не в конце массива — все фичи после смещаются.
+Добавлять **только в конец**, иначе перенумеровывать.
+
+**2. FeatureId не совпадает с позицией**
+
+Включает одну фичу — срабатывает другая.
+Сверять позицию массива `features[]` с enum.
+
+**3. Неправильный argc**
+
+Метод с 0 параметров — `argc=0`. С 1 параметром — `argc=1`.
+Свойства (getter) — тоже `argc=0`.
+
+**4. Race condition**
+
+`gIl2CppReady` выставляется после инициализации IL2CPP.
+Все хуки вызываются только после этого. Не проверять вручную.
+
+**5. Оригинал вызывается когда не надо**
+
+Если хук должен заблокировать вызов — `return` до `oldXxx`.
+Если должен модифицировать результат — вызвать `oldXxx`, потом подменить.
+
+---
+
+## Краткая шпаргалка
+
+```
+resolveGame(class, method, argc)      — адрес метода в игровом образе
+resolveCore(class, method, argc)      — адрес метода в UnityEngine
+Il2CppGetMethodOffset(...)            — то же, ниже уровень
+Il2CppGetFieldOffset(...)             — оффсет поля в классе
+Il2CppGetMethodInfo(...)             — MethodInfo с полной инфой
+
+DobbyHook(target, replacement, original) → 0 — успех
+requestHooks(bitmask)  — запросить установку хуков
+tryInstallHooks()      — проверить и поставить ожидающие хуки
+getFeatureBool(id)     — прочитать состояние фичи
+applyFeatureChange(id, enabled, value) — применить изменение из UI
+FBLOG("msg %d", var)  → /storage/emulated/0/Download/logs/injectarm_log_*.txt
+```
