@@ -954,6 +954,12 @@ void refreshScenePlayers() {
             }
         }
     }
+    if (found[0] == 0 && !gPlayerList.empty()) {
+        FBLOG("scene refresh: no players (teardown), clear list=%zu", gPlayerList.size());
+        gPlayerList.clear();
+        gEnemyEntities.clear();
+        gLocalPlayer = nullptr;
+    }
     bool degenerate = false;
     if (gLocalPlayer != nullptr && fieldTeamOffset != static_cast<size_t>(-1)) {
         int localTeam = teamOf(gLocalPlayer);
@@ -1395,6 +1401,9 @@ void applyMaterialChams() {
         if (!isEnemy(player)) {
             continue;
         }
+        if (isPawnDead(player)) {
+            continue;
+        }
         applyHologramToPlayer(player, gHologramMaterial);
         ++applied;
     }
@@ -1598,6 +1607,11 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
             }
             if (target != nullptr) {
                 direction = bestDirection;
+                static std::atomic<int> saLog{0};
+                int sc = saLog.fetch_add(1);
+                if (sc < 5 || (sc % 200) == 0) {
+                    FBLOG("silent-aim -> target=%p (count=%d)", target, sc);
+                }
             }
         }
     }
