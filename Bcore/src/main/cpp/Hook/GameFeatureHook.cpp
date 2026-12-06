@@ -1286,14 +1286,20 @@ void applyHologramToPlayer(void *player, void *material) {
     if (gPlayerScriptClass == nullptr || *reinterpret_cast<void **>(player) != gPlayerScriptClass) {
         return;
     }
+    void *skin = nullptr;
+    void *head = nullptr;
     if (fieldSkinOffset != static_cast<size_t>(-1)) {
-        void *skin = *reinterpret_cast<void **>(reinterpret_cast<char *>(player) + fieldSkinOffset);
-        setRendererHologram(skin, material);
+        skin = *reinterpret_cast<void **>(reinterpret_cast<char *>(player) + fieldSkinOffset);
     }
     if (fieldHeadOffset != static_cast<size_t>(-1)) {
-        void *head = *reinterpret_cast<void **>(reinterpret_cast<char *>(player) + fieldHeadOffset);
-        setRendererHologram(head, material);
+        head = *reinterpret_cast<void **>(reinterpret_cast<char *>(player) + fieldHeadOffset);
     }
+    static std::atomic<int> chamsApplyLog(0);
+    if (chamsApplyLog.fetch_add(1) < 5) {
+        FBLOG("chams apply player=%p skin=%p head=%p", player, skin, head);
+    }
+    setRendererHologram(skin, material);
+    setRendererHologram(head, material);
 }
 
 void applyMaterialChams() {
