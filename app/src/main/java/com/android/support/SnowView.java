@@ -100,7 +100,7 @@ speedScale = value;
 super.onSizeChanged(w, h, oldw, oldh);
         if (w <= 0 || h <= 0) return;
         backgroundPaint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{Color.parseColor("#F20A1620"), Color.parseColor("#F0060B12")},
+                new int[]{Color.parseColor("#FF0A0A10"), Color.parseColor("#FF08080C")},
                 null, Shader.TileMode.CLAMP));
 
         auroraPaint.setShader(new RadialGradient(w * 0.18f, 0f, Math.max(w, h) * 0.75f,
@@ -108,7 +108,7 @@ super.onSizeChanged(w, h, oldw, oldh);
                 null, Shader.TileMode.CLAMP));
 
         vignettePaint.setShader(new RadialGradient(w / 2f, h / 2f, Math.max(w, h) * 0.78f,
-                new int[]{Color.argb(0, 0, 0, 0), Color.argb(140, 4, 8, 14)},
+                new int[]{Color.argb(0, 0, 0, 0), Color.argb(160, 5, 5, 10)},
                 null, Shader.TileMode.CLAMP));
 
         cornerRadius = 18f * density;
@@ -120,11 +120,11 @@ super.onSizeChanged(w, h, oldw, oldh);
         panelPath.addRoundRect(panelRect, cornerRadius, cornerRadius, Path.Direction.CW);
         borderPaint.setStyle(Paint.Style.STROKE);
         borderPaint.setStrokeWidth(Math.max(1f, density));
-        borderPaint.setColor(Color.parseColor("#55AEEBFF"));
+        borderPaint.setColor(Color.parseColor("#4000D9FF"));
 
         glowRadius = 9f * density;
         glowShader = new RadialGradient(0, 0, glowRadius,
-                new int[]{Color.argb(180, 190, 240, 255), Color.argb(0, 190, 240, 255)},
+                new int[]{Color.argb(180, 0, 217, 255), Color.argb(0, 139, 92, 246)},
                 null, Shader.TileMode.CLAMP);
         glowPaint.setShader(glowShader);
 
@@ -176,7 +176,7 @@ super.onDraw(canvas);
                 canvas.drawCircle(0, 0, glowRadius, glowPaint);
                 canvas.restore();
             } else {
-                flakePaint.setColor(Color.parseColor("#DDF2FFFF"));
+                flakePaint.setColor(Color.parseColor("#D0E8FFFF"));
                 flakePaint.setAlpha(alpha);
                 canvas.drawCircle(f.x, f.y, f.radius, flakePaint);
             }

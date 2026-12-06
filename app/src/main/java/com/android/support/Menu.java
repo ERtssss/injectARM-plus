@@ -77,36 +77,36 @@ public class Menu {
     //region Variable
     public static final String TAG = "Mod_Menu"; //Tag for logcat
 
-    int TEXT_COLOR = Color.parseColor("#ECF8FF");
+    int TEXT_COLOR = Color.parseColor("#E8E8F0");
     int TEXT_COLOR_2 = Color.parseColor("#FFFFFFFF");
-    int TEXT_MUTED = Color.parseColor("#9AB7CE");
-    int MENU_BG_COLOR = Color.parseColor("#33080F16"); //#AARRGGBB - scrim over the background
-    int MENU_FEATURE_BG_COLOR = Color.parseColor("#00000000"); //Transparent
+    int TEXT_MUTED = Color.parseColor("#6B7280");
+    int MENU_BG_COLOR = Color.parseColor("#000A0A0F");
+    int MENU_FEATURE_BG_COLOR = Color.parseColor("#00000000");
     int MENU_WIDTH = 382;
     int MENU_HEIGHT = 220;
     int POS_X = 8;
     int POS_Y = 100;
 
-    int MENU_CORNER = 26;
+    int MENU_CORNER = 24;
     int ICON_SIZE = 45;
     float ICON_ALPHA = 1f;
     int OPEN_BTN_SIZE = 68;
-    int OPEN_BTN_COLOR = Color.parseColor("#CC0B1A24");
-    int OPEN_BTN_BORDER = Color.parseColor("#8077E6FF");
-    int OPEN_BTN_TEXT = Color.parseColor("#FFE9FBFF");
-    int ACCENT = Color.parseColor("#6FE3FF");
-    int ACCENT_2 = Color.parseColor("#7A7CFF");
-    int ACCENT_DIM = Color.parseColor("#556FE3FF");
-    int ROW_BG = Color.parseColor("#3D14212D");
-    int ROW_BG_PRESSED = Color.parseColor("#66203345");
-    int ROW_BORDER = Color.parseColor("#33AEEBFF");
-    int PANEL_BORDER = Color.parseColor("#55AEEBFF");
-    String MENU_TITLE = "LIQUID MENU";
-    String MENU_SUBTITLE = "injectARM+ • <b>liquid</b> build";
-    int BtnON = Color.parseColor("#2EE59D");
-    int BtnOFF = Color.parseColor("#4A2730");
-    int CheckBoxColor = Color.parseColor("#6FE3FF");
-    int RadioColor = Color.parseColor("#6FE3FF");
+    int OPEN_BTN_COLOR = Color.parseColor("#CC0A0A0F");
+    int OPEN_BTN_BORDER = Color.parseColor("#6000D9FF");
+    int OPEN_BTN_TEXT = Color.parseColor("#FFE8E8F0");
+    int ACCENT = Color.parseColor("#00D9FF");
+    int ACCENT_2 = Color.parseColor("#8B5CF6");
+    int ACCENT_DIM = Color.parseColor("#4000D9FF");
+    int ROW_BG = Color.parseColor("#1A1A28");
+    int ROW_BG_PRESSED = Color.parseColor("#242436");
+    int ROW_BORDER = Color.parseColor("#2A2A3D");
+    int PANEL_BORDER = Color.parseColor("#4000D9FF");
+    String MENU_TITLE = "OBSIDIAN";
+    String MENU_SUBTITLE = "obsidian • <b>elite</b> build";
+    int BtnON = Color.parseColor("#00D9FF");
+    int BtnOFF = Color.parseColor("#1A1A28");
+    int CheckBoxColor = Color.parseColor("#00D9FF");
+    int RadioColor = Color.parseColor("#00D9FF");
     //********************************************************************//
 
     RelativeLayout mCollapsed, mRootContainer;

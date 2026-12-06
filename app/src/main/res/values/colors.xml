@@ -1,16 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#1F2937</color>
-    <color name="primary_dark">#111827</color>
-    <color name="primary_light">#4B5563</color>
-    <color name="accent">#ffffff</color>
-    <color name="primary_text">#111827</color>
+    <!-- Obsidian Theme - Deep black volcanic glass with cyan/purple accents -->
+    <color name="primary">#0A0A0F</color>
+    <color name="primary_dark">#050508</color>
+    <color name="primary_light">#1A1525</color>
+    <color name="accent">#00D9FF</color>
+    <color name="accent_secondary">#8B5CF6</color>
+    <color name="accent_glow">#4D00D9FF</color>
+    <color name="primary_text">#E8E8F0</color>
     <color name="secondary_text">#6B7280</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="background">#F4F7FB</color>
-    <color name="surface">#FFFFFFFF</color>
-    <color name="surface_variant">#E5ECF6</color>
-    <color name="on_surface">#0F172A</color>
-    <color name="fab_tint">#0EA5E9</color>
-    <color name="ic_launcher_adaptive_bg">#000000</color>
+    <color name="background">#08080C</color>
+    <color name="surface">#12121A</color>
+    <color name="surface_variant">#1A1525</color>
+    <color name="on_surface">#E8E8F0</color>
+    <color name="fab_tint">#00D9FF</color>
+    <color name="ic_launcher_adaptive_bg">#0A0A0F</color>
+
+    <!-- Obsidian Glass specific -->
+    <color name="obsidian_bg">#0A0A10</color>
+    <color name="obsidian_surface">#131320</color>
+    <color name="obsidian_border">#2A2A3D</color>
+    <color name="obsidian_accent">#00D9FF</color>
+    <color name="obsidian_accent_2">#8B5CF6</color>
+    <color name="obsidian_accent_dim">#3300D9FF</color>
+    <color name="obsidian_aurora_1">#4000D9FF</color>
+    <color name="obsidian_aurora_2">#308B5CF6</color>
+    <color name="obsidian_card">#1A1A28</color>
+    <color name="obsidian_card_pressed">#242436</color>
 </resources>

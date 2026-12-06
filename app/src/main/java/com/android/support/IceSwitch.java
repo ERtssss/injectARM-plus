@@ -34,9 +34,9 @@ public class IceSwitch extends View {
     private OnCheckedChangeListener listener;
     private ValueAnimator animator;
 
-    private int accentColor = Color.parseColor("#7FD8FF");
-    private int accentColor2 = Color.parseColor("#3E8FD0");
-    private int offColor = Color.parseColor("#222B35");
+    private int accentColor = Color.parseColor("#00D9FF");
+    private int accentColor2 = Color.parseColor("#8B5CF6");
+    private int offColor = Color.parseColor("#1A1A28");
 
     public IceSwitch(Context zc01) {
         super(zc01);
@@ -53,7 +53,7 @@ zc37 = zc01.getResources().getDisplayMetrics().density;
         setClickable(true);
         float thumbR = 30f * zc37 / 2f - 3f * zc37;
         glowPaint.setShader(new RadialGradient(0, 0, thumbR * 2.1f,
-                new int[]{Color.argb(120, 127, 216, 255), Color.argb(0, 127, 216, 255)},
+                new int[]{Color.argb(120, 0, 217, 255), Color.argb(0, 139, 92, 246)},
                 null, Shader.TileMode.CLAMP));
     }
 
