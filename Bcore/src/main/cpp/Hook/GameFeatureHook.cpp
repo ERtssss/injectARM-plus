@@ -265,6 +265,7 @@ size_t fieldEnemyMaxHealthOffset = static_cast<size_t>(-1);
 size_t fieldPawnDeadOffset = 0x41;
 size_t fieldNextRespawnOffset = 0x5F8;
 size_t fieldTeamOffset = 0x2A8;
+size_t fieldCameraCompOffset = 0x110;
 
 std::atomic<bool> gIl2CppReady(false);
 std::atomic<bool> gFunctionsResolved(false);
@@ -826,7 +827,8 @@ void *gameHookThread(void *) {
 }
 
 bool isLocal(void *player) {
-    return player != nullptr && isLocalPlayer != nullptr && miIsLocalPlayer != nullptr && isLocalPlayer(player, miIsLocalPlayer);
+    return player != nullptr && isLocalPlayer != nullptr &&
+           reinterpret_cast<bool (*)(void *)>(isLocalPlayer)(player);
 }
 
 int teamOf(void *player) {
@@ -934,9 +936,16 @@ void refreshScenePlayers() {
                 continue;
             }
             if (index == 0) {
-                if (isLocal(object)) {
-                    if (gLocalPlayer == nullptr) {
-                        gLocalPlayer = object;
+                if (gLocalPlayer == nullptr && getMainCamera != nullptr &&
+                    miGetMainCamera != nullptr && fieldCameraCompOffset != static_cast<size_t>(-1)) {
+                    void *mainCam = getMainCamera(miGetMainCamera);
+                    if (mainCam != nullptr) {
+                        void *camComp = *reinterpret_cast<void **>(
+                                static_cast<char *>(object) + fieldCameraCompOffset);
+                        if (camComp == mainCam) {
+                            gLocalPlayer = object;
+                            FBLOG("local-detect: camera match local=%p cam=%p", object, mainCam);
+                        }
                     }
                 }
                 registerPlayer(object);
@@ -1285,17 +1294,34 @@ void setMaterialInt(void *material, const char *name, int value) {
 
 void *createHologramMaterial(FeatureColor color) {
     if (shaderFind == nullptr || materialCtor == nullptr) {
+        static std::atomic<int> missLog{0};
+        if (missLog.fetch_add(1) == 0) {
+            FBLOG("chams: no shaderFind/materialCtor sf=%p mc=%p", shaderFind, materialCtor);
+        }
         return nullptr;
     }
     void *shader = shaderFind(Il2CppString::Create("Hidden/Internal-Colored"), miShaderFind);
     if (shader == nullptr) {
+        static std::atomic<int> shLog{0};
+        if (shLog.fetch_add(1) < 3) {
+            FBLOG("chams: Shader.Find('Hidden/Internal-Colored') = null (mi=%p)", miShaderFind);
+        }
         return nullptr;
     }
     void *material = Il2CppCreateClassInstance(kCoreImage, "UnityEngine", "Material");
     if (material == nullptr) {
+        static std::atomic<int> matLog{0};
+        if (matLog.fetch_add(1) < 3) {
+            FBLOG("chams: Material ctor instance null (shader=%p)", shader);
+        }
         return nullptr;
     }
     materialCtor(material, shader, miMaterialCtor);
+    static std::atomic<int> okLog{0};
+    if (okLog.fetch_add(1) < 3) {
+        FBLOG("chams: material ready mat=%p shader=%p color=(%.2f,%.2f,%.2f,%.2f)",
+              material, shader, color.r, color.g, color.b, color.a);
+    }
     if (materialSetColor != nullptr) {
         materialSetColor(material, Il2CppString::Create("_Color"), color, miMaterialSetColor);
     }
@@ -1364,14 +1390,22 @@ void applyMaterialChams() {
     if (gHologramMaterial == nullptr) {
         return;
     }
+    int applied = 0;
     for (void *player : gPlayerList) {
         if (!isEnemy(player)) {
             continue;
         }
         applyHologramToPlayer(player, gHologramMaterial);
+        ++applied;
     }
     for (void *entity : gEnemyEntities) {
         applyHologramToPlayer(entity, gHologramMaterial);
+        ++applied;
+    }
+    static std::atomic<int> applyLog{0};
+    int c = applyLog.fetch_add(1);
+    if (c < 3 || (c % 600) == 0) {
+        FBLOG("chams applied=%d list=%zu enemies=%zu", applied, gPlayerList.size(), gEnemyEntities.size());
     }
 }
 
@@ -1504,7 +1538,7 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
     }
     bool aimbot = gAimbot.load();
     bool silentScreen = gSilentAimScreen.load();
-    if (isLocal(player) && (aimbot || gSilentAim360.load() || silentScreen) &&
+    if ((player == gLocalPlayer || isLocal(player)) && (aimbot || gSilentAim360.load() || silentScreen) &&
         getMainCamera != nullptr && miGetMainCamera != nullptr) {
         void *camera = getMainCamera(miGetMainCamera);
         if (camera != nullptr) {
@@ -1632,7 +1666,15 @@ void localUpdate(void *instance, const MethodInfo *method) {
         return;
     }
     if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
+        FBLOG("local-update: local changed %p -> %p (clear list)", gLocalPlayer, instance);
         gPlayerList.clear();
+        gEnemyEntities.clear();
+    } else {
+        static std::atomic<int> luLog{0};
+        int c = luLog.fetch_add(1);
+        if (c < 3 || (c % 600) == 0) {
+            FBLOG("local-update fire local=%p count=%d", instance, c);
+        }
     }
     gLocalPlayer = instance;
     gLocalCharacterController = fieldPlayerControllerOffset != static_cast<size_t>(-1)
@@ -1706,61 +1748,9 @@ void playerUpdate(void *instance, const MethodInfo *method) {
     if (instance == nullptr) {
         return;
     }
-    if (isLocal(instance)) {
-        if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
-            gPlayerList.clear();
-            gEnemyEntities.clear();
-        }
-        gLocalPlayer = instance;
-    }
     registerPlayer(instance);
     refreshScenePlayers();
     applyUnderground();
-    if (!gAimbot.load() || gLocalPlayer == nullptr || instance != gLocalPlayer ||
-        getMainCamera == nullptr || getComponentTransform == nullptr ||
-        getTransformPosition == nullptr || setTransformRotation == nullptr || lookRotation == nullptr ||
-        miGetMainCamera == nullptr || miGetComponentTransform == nullptr ||
-        miGetTransformPosition == nullptr || miSetTransformRotation == nullptr || miLookRotation == nullptr) {
-        return;
-    }
-    void *camera = getMainCamera(miGetMainCamera);
-    if (camera == nullptr) {
-        return;
-    }
-    void *cameraTransform = getComponentTransform(camera, miGetComponentTransform);
-    if (cameraTransform == nullptr) {
-        return;
-    }
-    Vec3 cameraPosition = getTransformPosition(cameraTransform, miGetTransformPosition);
-    void *target = findClosestEnemy(instance);
-    if (target == nullptr) {
-        return;
-    }
-    Vec3 targetPosition = entityPosition(target);
-    Vec3 direction{targetPosition.x - cameraPosition.x,
-                   targetPosition.y + aimBoneOffset() - cameraPosition.y,
-                   targetPosition.z - cameraPosition.z};
-    float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
-    if (length <= 0.001f || length > gAimDistance.load()) {
-        return;
-    }
-    direction.x /= length;
-    direction.y /= length;
-    direction.z /= length;
-    Quat rotation = lookRotation(direction, miLookRotation);
-    int smoothing = gAimSmoothing.load();
-    if (smoothing > 1 && getTransformRotation != nullptr && miGetTransformRotation != nullptr) {
-        float factor = 1.0f / static_cast<float>(smoothing);
-        if (factor < 0.02f) factor = 0.02f;
-        if (factor > 1.0f) factor = 1.0f;
-        Quat current = getTransformRotation(cameraTransform, miGetTransformRotation);
-        rotation = slerpQuat(current, rotation, factor);
-    }
-    setTransformRotation(cameraTransform, rotation, miSetTransformRotation);
-    void *playerTransform = getComponentTransform(instance, miGetComponentTransform);
-    if (playerTransform != nullptr && playerTransform != cameraTransform) {
-        setTransformRotation(playerTransform, rotation, miSetTransformRotation);
-    }
 }
 
 void playerLateUpdate(void *instance, const MethodInfo *method) {
@@ -1768,9 +1758,6 @@ void playerLateUpdate(void *instance, const MethodInfo *method) {
         oldPlayerLateUpdate(instance, method);
     }
     if (instance != nullptr) {
-        if (isLocal(instance) && gLocalPlayer == nullptr) {
-            gLocalPlayer = instance;
-        }
         registerPlayer(instance);
     }
     applySpinAndGiant(instance, nullptr);
@@ -1782,13 +1769,6 @@ void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info)
     }
     if (instance == nullptr) {
         return;
-    }
-    if (isLocal(instance)) {
-        if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
-            gPlayerList.clear();
-            gEnemyEntities.clear();
-        }
-        gLocalPlayer = instance;
     }
     registerPlayer(instance);
 }
