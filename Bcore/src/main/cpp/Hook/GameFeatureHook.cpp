@@ -190,6 +190,7 @@ std::atomic<bool> gEspArrows(false);
 std::atomic<bool> gEspOutline(false);
 std::atomic<int> gLineOrigin(0);
 std::atomic<bool> gEspTeammates(false);
+std::atomic<bool> gTeamsDegenerate(false);
 std::atomic<bool> gAimFovCircle(false);
 std::atomic<int> gAimSmoothing(1);
 std::atomic<bool> gCrosshair(false);
@@ -884,17 +885,18 @@ bool isEnemy(void *player) {
     if (isEnemyEntity(player)) {
         return true;
     }
-    if (isLocal(player)) {
-        return false;
+    if (gLocalPlayer == nullptr || fieldTeamOffset == static_cast<size_t>(-1)) {
+        return true;
     }
-    if (gLocalPlayer != nullptr && fieldTeamOffset != static_cast<size_t>(-1)) {
-        int localTeam = teamOf(gLocalPlayer);
-        int targetTeam = teamOf(player);
-        if (localTeam >= 0 && targetTeam >= 0 && localTeam == targetTeam) {
-            return false;
-        }
+    int localTeam = teamOf(gLocalPlayer);
+    int targetTeam = teamOf(player);
+    if (localTeam < 0 || targetTeam < 0) {
+        return true;
     }
-    return true;
+    if (localTeam != targetTeam) {
+        return true;
+    }
+    return gTeamsDegenerate.load();
 }
 
 void refreshScenePlayers() {
@@ -941,6 +943,44 @@ void refreshScenePlayers() {
             } else {
                 registerEnemyEntity(object, nullptr);
             }
+        }
+    }
+    bool degenerate = false;
+    if (gLocalPlayer != nullptr && fieldTeamOffset != static_cast<size_t>(-1)) {
+        int localTeam = teamOf(gLocalPlayer);
+        if (localTeam >= 0) {
+            int others = 0;
+            int differ = 0;
+            for (void *player : gPlayerList) {
+                if (player == gLocalPlayer || isPawnDead(player)) {
+                    continue;
+                }
+                ++others;
+                if (teamOf(player) != localTeam) {
+                    ++differ;
+                }
+            }
+            if (others > 0 && differ == 0) {
+                degenerate = true;
+            }
+        }
+    }
+    gTeamsDegenerate.store(degenerate);
+    static std::atomic<bool> enemyDiagDone(false);
+    if (!enemyDiagDone.load() && gPlayerList.size() >= 2) {
+        enemyDiagDone.store(true);
+        FBLOG("diag local=%p isLocal=%d dead=%d team=%d degen=%d", gLocalPlayer, isLocal(gLocalPlayer),
+              isPawnDead(gLocalPlayer), teamOf(gLocalPlayer), degenerate);
+        int logged = 0;
+        for (void *player : gPlayerList) {
+            if (player == gLocalPlayer) {
+                continue;
+            }
+            if (logged++ >= 6) {
+                break;
+            }
+            FBLOG("diag p=%p isLocal=%d dead=%d team=%d isEnemy=%d", player, isLocal(player),
+                  isPawnDead(player), teamOf(player), isEnemy(player));
         }
     }
     static std::atomic<int> refreshLogFrames{0};
