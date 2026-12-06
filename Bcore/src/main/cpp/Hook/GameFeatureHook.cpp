@@ -302,6 +302,24 @@ bool (*linecast)(Vec3 from, Vec3 to, int layerMask, const MethodInfo *) = nullpt
 void (*setCameraClearFlags)(void *camera, int flags, const MethodInfo *) = nullptr;
 void (*setCameraBackgroundColor)(void *camera, FeatureColor color, const MethodInfo *) = nullptr;
 
+void *(*shaderFind)(Il2CppString *name, const MethodInfo *) = nullptr;
+void (*materialCtor)(void *material, void *shader, const MethodInfo *) = nullptr;
+void (*materialSetColor)(void *material, Il2CppString *name, FeatureColor color, const MethodInfo *) = nullptr;
+void (*materialSetInt)(void *material, Il2CppString *name, int value, const MethodInfo *) = nullptr;
+void (*rendererSetMaterial)(void *renderer, void *material, const MethodInfo *) = nullptr;
+void (*rendererSetSharedMaterial)(void *renderer, void *material, const MethodInfo *) = nullptr;
+const MethodInfo *miShaderFind = nullptr;
+const MethodInfo *miMaterialCtor = nullptr;
+const MethodInfo *miMaterialSetColor = nullptr;
+const MethodInfo *miMaterialSetInt = nullptr;
+const MethodInfo *miRendererSetMaterial = nullptr;
+const MethodInfo *miRendererSetSharedMaterial = nullptr;
+size_t fieldSkinOffset = 0x500;
+size_t fieldHeadOffset = 0x508;
+void *gHologramMaterial = nullptr;
+FeatureColor gHologramColor{0.0f, 0.0f, 0.0f, 0.0f};
+void *gPlayerScriptClass = nullptr;
+
 void *addrPlayerStart = nullptr;
 void *addrPlayerUpdate = nullptr;
 void *addrLocalUpdate = nullptr;
@@ -574,6 +592,40 @@ void resolveFunctions() {
     miLookRotation = resolveCoreInfo("Quaternion", "LookRotation", 1);
     worldToScreenPoint = reinterpret_cast<Vec3 (*)(void *, Vec3, const MethodInfo *)>(resolveCore("Camera", "WorldToScreenPoint", 1));
     miWorldToScreenPoint = resolveCoreInfo("Camera", "WorldToScreenPoint", 1);
+    shaderFind = reinterpret_cast<void *(*)(Il2CppString *, const MethodInfo *)>(resolveCore("Shader", "Find", 1));
+    miShaderFind = resolveCoreInfo("Shader", "Find", 1);
+    materialCtor = reinterpret_cast<void (*)(void *, void *, const MethodInfo *)>(resolveCore("Material", ".ctor", 1));
+    miMaterialCtor = resolveCoreInfo("Material", ".ctor", 1);
+    materialSetColor = reinterpret_cast<void (*)(void *, Il2CppString *, FeatureColor, const MethodInfo *)>(resolveCore("Material", "SetColor", 2));
+    miMaterialSetColor = resolveCoreInfo("Material", "SetColor", 2);
+    materialSetInt = reinterpret_cast<void (*)(void *, Il2CppString *, int, const MethodInfo *)>(resolveCore("Material", "SetInt", 2));
+    miMaterialSetInt = resolveCoreInfo("Material", "SetInt", 2);
+    rendererSetMaterial = reinterpret_cast<void (*)(void *, void *, const MethodInfo *)>(resolveCore("Renderer", "set_material", 1));
+    miRendererSetMaterial = resolveCoreInfo("Renderer", "set_material", 1);
+    rendererSetSharedMaterial = reinterpret_cast<void (*)(void *, void *, const MethodInfo *)>(resolveCore("Renderer", "set_sharedMaterial", 1));
+    miRendererSetSharedMaterial = resolveCoreInfo("Renderer", "set_sharedMaterial", 1);
+    {
+        const char *skinNames[] = {"skin", "_skin", "Skin", "m_skin", "skinRenderer", "SkinRenderer", "m_SkinRenderer"};
+        for (const char *skinName : skinNames) {
+            size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", skinName);
+            if (resolved != static_cast<size_t>(-1)) {
+                fieldSkinOffset = resolved;
+                break;
+            }
+        }
+        const char *headNames[] = {"head", "_head", "Head", "m_head", "headRenderer", "HeadRenderer", "m_HeadRenderer"};
+        for (const char *headName : headNames) {
+            size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", headName);
+            if (resolved != static_cast<size_t>(-1)) {
+                fieldHeadOffset = resolved;
+                break;
+            }
+        }
+    }
+    gPlayerScriptClass = Il2CppGetClassType(kGameImage, "", "PlayerScript");
+    FBLOG("chams resolve shader=%p ctor=%p setColor=%p setInt=%p setMat=%p skinOff=%zx headOff=%zx psCls=%p",
+          shaderFind, materialCtor, materialSetColor, materialSetInt, rendererSetMaterial, fieldSkinOffset, fieldHeadOffset,
+          gPlayerScriptClass);
     getScreenWidth = reinterpret_cast<int (*)(const MethodInfo *)>(resolveCore("Screen", "get_width", 0));
     miGetScreenWidth = resolveCoreInfo("Screen", "get_width", 0);
     getScreenHeight = reinterpret_cast<int (*)(const MethodInfo *)>(resolveCore("Screen", "get_height", 0));
@@ -1184,6 +1236,99 @@ const char *weaponNameOf(void *player) {
     }
 }
 
+void setMaterialInt(void *material, const char *name, int value) {
+    if (materialSetInt == nullptr || material == nullptr) {
+        return;
+    }
+    materialSetInt(material, Il2CppString::Create(name), value, miMaterialSetInt);
+}
+
+void *createHologramMaterial(FeatureColor color) {
+    if (shaderFind == nullptr || materialCtor == nullptr) {
+        return nullptr;
+    }
+    void *shader = shaderFind(Il2CppString::Create("Hidden/Internal-Colored"), miShaderFind);
+    if (shader == nullptr) {
+        return nullptr;
+    }
+    void *material = Il2CppCreateClassInstance(kCoreImage, "UnityEngine", "Material");
+    if (material == nullptr) {
+        return nullptr;
+    }
+    materialCtor(material, shader, miMaterialCtor);
+    if (materialSetColor != nullptr) {
+        materialSetColor(material, Il2CppString::Create("_Color"), color, miMaterialSetColor);
+    }
+    setMaterialInt(material, "_SrcBlend", 5);
+    setMaterialInt(material, "_DstBlend", 10);
+    setMaterialInt(material, "_ZWrite", 0);
+    setMaterialInt(material, "_Cull", 0);
+    setMaterialInt(material, "_ZTest", 8);
+    return material;
+}
+
+void setRendererHologram(void *renderer, void *material) {
+    if (renderer == nullptr || material == nullptr) {
+        return;
+    }
+    if (rendererSetMaterial != nullptr) {
+        rendererSetMaterial(renderer, material, miRendererSetMaterial);
+    }
+    if (rendererSetSharedMaterial != nullptr) {
+        rendererSetSharedMaterial(renderer, material, miRendererSetSharedMaterial);
+    }
+}
+
+void applyHologramToPlayer(void *player, void *material) {
+    if (player == nullptr || material == nullptr) {
+        return;
+    }
+    if (gPlayerScriptClass == nullptr || *reinterpret_cast<void **>(player) != gPlayerScriptClass) {
+        return;
+    }
+    if (fieldSkinOffset != static_cast<size_t>(-1)) {
+        void *skin = *reinterpret_cast<void **>(reinterpret_cast<char *>(player) + fieldSkinOffset);
+        setRendererHologram(skin, material);
+    }
+    if (fieldHeadOffset != static_cast<size_t>(-1)) {
+        void *head = *reinterpret_cast<void **>(reinterpret_cast<char *>(player) + fieldHeadOffset);
+        setRendererHologram(head, material);
+    }
+}
+
+void applyMaterialChams() {
+    if (!gChams.load()) {
+        return;
+    }
+    if (shaderFind == nullptr || materialCtor == nullptr) {
+        return;
+    }
+    if (fieldSkinOffset == static_cast<size_t>(-1) && fieldHeadOffset == static_cast<size_t>(-1)) {
+        return;
+    }
+    FeatureColor color{gEspColorR.load(), gEspColorG.load(), gEspColorB.load(), 1.0f};
+    if (gHologramMaterial == nullptr || color.r != gHologramColor.r || color.g != gHologramColor.g ||
+        color.b != gHologramColor.b || color.a != gHologramColor.a) {
+        void *material = createHologramMaterial(color);
+        if (material != nullptr) {
+            gHologramMaterial = material;
+            gHologramColor = color;
+        }
+    }
+    if (gHologramMaterial == nullptr) {
+        return;
+    }
+    for (void *player : gPlayerList) {
+        if (!isEnemy(player)) {
+            continue;
+        }
+        applyHologramToPlayer(player, gHologramMaterial);
+    }
+    for (void *entity : gEnemyEntities) {
+        applyHologramToPlayer(entity, gHologramMaterial);
+    }
+}
+
 void *findClosestEnemy(void *from) {
     void *target = nullptr;
     Vec3 fromPos = entityPosition(from);
@@ -1448,6 +1593,7 @@ void localUpdate(void *instance, const MethodInfo *method) {
             ? *reinterpret_cast<void **>(static_cast<char *>(instance) + fieldPlayerControllerOffset)
             : nullptr;
     registerPlayer(instance);
+    applyMaterialChams();
     if (gBlackSky.load() && getMainCamera != nullptr && miGetMainCamera != nullptr) {
         void *camera = getMainCamera(miGetMainCamera);
         if (camera != nullptr) {
@@ -1694,15 +1840,12 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
 
     glPushMatrix(miGlPushMatrix);
     glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), miGlLoadPixelMatrix);
-    float phase = std::chrono::duration_cast<std::chrono::duration<float>>(
-            std::chrono::steady_clock::now().time_since_epoch()).count() * 2.0f;
-    FeatureColor baseColor = gChams.load() ? rainbowColor(phase) :
-            FeatureColor{gEspColorR.load(), gEspColorG.load(), gEspColorB.load(), 1.0f};
+    FeatureColor baseColor{gEspColorR.load(), gEspColorG.load(), gEspColorB.load(), 1.0f};
     float originX = 0.0f;
     float originY = 0.0f;
     lineOriginPoint(gLineOrigin.load(), width, height, originX, originY);
     for (const EspEntry &entry : entries) {
-        FeatureColor color = gChams.load() ? rainbowColor(phase + entry.distance * 0.05f) : baseColor;
+        FeatureColor color = baseColor;
         if (gEspLine.load()) {
             glColor(color, miGlColor);
             glBegin(1, miGlBegin);
@@ -1857,7 +2000,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
         if (!entry.visible) {
             continue;
         }
-        FeatureColor textColor = gChams.load() ? rainbowColor(phase + entry.distance * 0.05f) : baseColor;
+        FeatureColor textColor = baseColor;
         float textHalf = (entry.head.y - entry.feet.y) * 0.18f;
         if (textHalf < 4.0f) textHalf = 4.0f;
         if (textHalf > 60.0f) textHalf = 60.0f;
@@ -2495,7 +2638,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureChams:
             gChams.store(enabled);
-            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot);
+            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerLate | kHookEnemyLate | kHookBot);
             break;
         case FeatureBlackSky:
             gBlackSky.store(enabled);
