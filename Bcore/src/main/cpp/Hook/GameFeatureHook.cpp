@@ -1502,7 +1502,7 @@ void applyUnderground() {
         if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
             setDetectCollisions(gLocalCharacterController, false, miSetDetectCollisions);
         }
-        position.y = -gUndergroundDepth.load();
+        position.y = gSavedGroundY - gUndergroundDepth.load();
         setTransformPosition(transform, position, miSetTransformPosition);
     } else if (gWasUnderground) {
         if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
@@ -2175,8 +2175,11 @@ void ccMove(void *controller, Vec3 motion, const MethodInfo *method) {
         if (gFlyHack.load()) {
             motion.y = gFlySpeed.load();
         }
-        if (gClimbJumping.load() && motion.y < 0.0f) {
-            motion.y *= 0.25f;
+        if (gClimbJumping.load() && gLocalPlayer != nullptr) {
+            bool pressingJump = *reinterpret_cast<bool *>(static_cast<char *>(gLocalPlayer) + 0x3B0);
+            if (pressingJump) {
+                motion.y = 0.35f;
+            }
         }
     }
     if (oldCCMove != nullptr) {
