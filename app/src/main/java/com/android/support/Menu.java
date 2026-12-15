@@ -102,7 +102,7 @@ public class Menu {
     int ROW_BORDER = Color.parseColor("#2A2A3D");
     int PANEL_BORDER = Color.parseColor("#4000D9FF");
     String MENU_TITLE = "OBSIDIAN";
-    String MENU_SUBTITLE = "obsidian • <b>elite</b> build";
+    String MENU_SUBTITLE = "premium • <b>mod menu</b>";
     int BtnON = Color.parseColor("#00D9FF");
     int BtnOFF = Color.parseColor("#1A1A28");
     int CheckBoxColor = Color.parseColor("#00D9FF");
@@ -216,7 +216,7 @@ Preferences.zc01 = zc01;
         openButton.setIncludeFontPadding(false);
         openButton.setLineSpacing(0f, 0.9f);
         openButton.setLetterSpacing(0.1f);
-        SpannableString openText = new SpannableString("◉\nOPEN");
+        SpannableString openText = new SpannableString("◈\nMENU");
         openText.setSpan(new ForegroundColorSpan(ACCENT), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         openText.setSpan(new RelativeSizeSpan(1.6f), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         openText.setSpan(new ForegroundColorSpan(OPEN_BTN_TEXT), 2, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -224,11 +224,11 @@ Preferences.zc01 = zc01;
         openText.setSpan(new StyleSpan(Typeface.BOLD), 2, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         openButton.setText(openText);
         GradientDrawable openOuter = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{ACCENT, ACCENT_2, Color.parseColor("#66FFFFFF")});
+                new int[]{ACCENT, ACCENT_2, Color.parseColor("#408B5CF6")});
         openOuter.setCornerRadius(dp(22));
         openOuter.setStroke(dp(1), OPEN_BTN_BORDER);
         GradientDrawable openInner = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#CC16222E"), Color.parseColor("#E6091018")});
+                new int[]{Color.parseColor("#E612121A"), Color.parseColor("#F008080C")});
         openInner.setCornerRadius(dp(21));
         LayerDrawable gdOpenBtn = new LayerDrawable(new Drawable[]{openOuter, openInner});
         gdOpenBtn.setLayerInset(1, dp(1), dp(1), dp(1), dp(1));
@@ -246,7 +246,7 @@ Preferences.zc01 = zc01;
         titleText.setOrientation(LinearLayout.VERTICAL);
         titleText.setPadding(dp(12), dp(12), dp(12), dp(2));
         GradientDrawable headerBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#3D16222E"), Color.parseColor("#00121A23")});
+                new int[]{Color.parseColor("#1A12121A"), Color.parseColor("#000A0A0F")});
         headerBg.setCornerRadii(new float[]{
                 0f, 0f,
                 dp(MENU_CORNER), dp(MENU_CORNER),
@@ -259,8 +259,8 @@ Preferences.zc01 = zc01;
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView logo = new TextView(zc01);
-        logo.setText("◉");
-        logo.setTextColor(Color.parseColor("#FF08121A"));
+        logo.setText("◆");
+        logo.setTextColor(Color.parseColor("#FF0A0A0F"));
         logo.setTextSize(17f);
         logo.setGravity(Gravity.CENTER);
         GradientDrawable badge = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -298,7 +298,7 @@ Preferences.zc01 = zc01;
         closeBtn.setTypeface(Typeface.DEFAULT_BOLD);
         closeBtn.setGravity(Gravity.CENTER);
         GradientDrawable closeBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.parseColor("#66161E27"), Color.parseColor("#990C1117")});
+                new int[]{Color.parseColor("#6612121A"), Color.parseColor("#990A0A0F")});
         closeBg.setCornerRadius(dp(13));
         closeBg.setStroke(dp(1), ACCENT_DIM);
         closeBtn.setBackground(closeBg);
@@ -356,7 +356,7 @@ closeMenu();
         sideNav = new LinearLayout(zc01);
         sideNav.setOrientation(LinearLayout.VERTICAL);
         sideNav.setPadding(dp(6), dp(8), dp(6), dp(8));
-        sideNav.setBackgroundColor(Color.parseColor("#0D151D"));
+        sideNav.setBackgroundColor(Color.parseColor("#0A0A10"));
 
         for (int i = 0; i < CATEGORIES.length; i++) {
             final int categoryIndex = i;
@@ -379,7 +379,7 @@ selectCategory(categoryIndex);
         }
 
         View navDivider = new View(zc01);
-        navDivider.setBackgroundColor(Color.parseColor("#243340"));
+        navDivider.setBackgroundColor(Color.parseColor("#2A2A3D"));
 
         contentColumn = new LinearLayout(zc01);
         contentColumn.setOrientation(LinearLayout.VERTICAL);
@@ -857,7 +857,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
         linearLayout.setBackground(cardBackground());
 
         final TextView zc21 = new TextView(getContext);
-        zc21.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + ((loadedProg == 0) ? min : loadedProg) + "</font>"));
+        zc21.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + ((loadedProg == 0) ? min : loadedProg) + "</font>"));
         zc21.setTextColor(TEXT_COLOR_2);
         zc21.setTextSize(13f);
 
@@ -879,7 +879,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
 //if progress is greater than minimum, don't go below. Else, set progress
                 seekBar.setProgress(i < min ? min : i);
                 Preferences.changeFeatureInt(zc03, zc02, i < min ? min : i);
-                zc21.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + (i < min ? min : i) + "</font>"));
+                zc21.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + (i < min ? min : i) + "</font>"));
             }
         });
         linearLayout.addView(zc21);
@@ -1105,11 +1105,11 @@ final LinearLayout zc10 = new LinearLayout(getContext);
         final String zc60 = zc03.replace("OnOff_", "");
         boolean zc34 = Preferences.loadPrefBool(zc03, zc02, zc36);
         if (zc34) {
-            zc18.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>ON</font>"));
+            zc18.setText(Html.fromHtml(zc60 + ": <font color='#00D9FF'>ON</font>"));
             zc10.setBackground(onOffBackground(BtnON));
             zc34 = false;
         } else {
-            zc18.setText(Html.fromHtml(zc60 + ": <font color='#8FA5BC'>OFF</font>"));
+            zc18.setText(Html.fromHtml(zc60 + ": <font color='#6B7280'>OFF</font>"));
             zc10.setBackground(onOffBackground(BtnOFF));
             zc34 = true;
         }
@@ -1120,11 +1120,11 @@ final LinearLayout zc10 = new LinearLayout(getContext);
             public void onClick(View v) {
 Preferences.changeFeatureBool(zc60, zc02, zc34);
                 if (zc34) {
-                    zc18.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>ON</font>"));
+                    zc18.setText(Html.fromHtml(zc60 + ": <font color='#00D9FF'>ON</font>"));
                     zc10.setBackground(onOffBackground(BtnON));
                     zc34 = false;
                 } else {
-                    zc18.setText(Html.fromHtml(zc60 + ": <font color='#8FA5BC'>OFF</font>"));
+                    zc18.setText(Html.fromHtml(zc60 + ": <font color='#6B7280'>OFF</font>"));
                     zc10.setBackground(onOffBackground(BtnOFF));
                     zc34 = true;
                 }
@@ -1179,7 +1179,7 @@ Preferences.changeFeatureInt(spinner.getSelectedItem().toString(), zc02, zc50);
     private void InputNum(LinearLayout zc20, final int zc02, final String zc03, final int maxValue) {
 final TextView zc19 = new TextView(getContext);
         int zc14 = Preferences.loadPrefInt(zc03, zc02);
-        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
+        zc19.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + zc14 + "</font>"));
         zc19.setTextSize(13.5f);
         zc19.setGravity(Gravity.CENTER_VERTICAL);
         zc19.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1232,7 +1232,7 @@ if (maxValue != 0)
                                 zc14 = Integer.MAX_VALUE;
                         }
 
-                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
+                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + zc14 + "</font>"));
                         Preferences.changeFeatureInt(zc03, zc02, zc14);
 editText.setFocusable(false);
                     }
@@ -1262,7 +1262,7 @@ editText.setFocusable(false);
     private void InputLNum(LinearLayout zc20, final int zc02, final String zc03, final long maxValue) {
 final TextView zc19 = new TextView(getContext);
         long zc14 = Preferences.loadPrefLong(zc03, zc02);
-        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
+        zc19.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + zc14 + "</font>"));
         zc19.setTextSize(13.5f);
         zc19.setGravity(Gravity.CENTER_VERTICAL);
         zc19.setPadding(dp(12), dp(11), dp(12), dp(11));
@@ -1315,7 +1315,7 @@ if (maxValue != 0)
                                 zc14 = Long.MAX_VALUE;
                         }
 
-                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc14 + "</font>"));
+                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + zc14 + "</font>"));
                         Preferences.changeFeatureLong(zc03, zc02, zc14);
 
                         editText.setFocusable(false);
@@ -1347,7 +1347,7 @@ if (maxValue != 0)
 final TextView zc19 = new TextView(getContext);
 
         String string = Preferences.loadPrefString(zc03, zc02);
-        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + string + "</font>"));
+        zc19.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + string + "</font>"));
 
         zc19.setTextSize(13.5f);
         zc19.setGravity(Gravity.CENTER_VERTICAL);
@@ -1383,7 +1383,7 @@ InputMethodManager imm = (InputMethodManager) getContext.getSystemService(getCon
                 alertName.setPositiveButton("OK", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface dialog, int zc16) {
 String zc72 = editText.getText().toString();
-                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + zc72 + "</font>"));
+                        zc19.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + zc72 + "</font>"));
                         Preferences.changeFeatureString(zc03, zc02, zc72);
                         editText.setFocusable(false);
                     }
@@ -1459,7 +1459,7 @@ Preferences.changeFeatureBool(zc03, zc02, isChecked);
             final String zc60 = zc03, radioName = lists.get(i);
             View.OnClickListener first_radio_listener = new View.OnClickListener() {
                 public void onClick(View v) {
-zc21.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>" + radioName + "</font>"));
+zc21.setText(Html.fromHtml(zc60 + ": <font color='#00D9FF'>" + radioName + "</font>"));
                     Preferences.changeFeatureInt(zc60, zc02, radioGroup.indexOfChild(Radioo));
                 }
             };
@@ -1475,7 +1475,7 @@ zc21.setText(Html.fromHtml(zc60 + ": <font color='#7FD8FF'>" + radioName + "</fo
 
         int zc12 = Preferences.loadPrefInt(zc03, zc02);
         if (zc12 > 0 && zc12 <= lists.size()) {
-            zc21.setText(Html.fromHtml(zc03 + ": <font color='#7FD8FF'>" + lists.get(zc12 - 1) + "</font>"));
+            zc21.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + lists.get(zc12 - 1) + "</font>"));
             ((RadioButton) radioGroup.getChildAt(zc12)).setChecked(true);
         }
         card.addView(radioGroup);

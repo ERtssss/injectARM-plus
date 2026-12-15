@@ -6,10 +6,10 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:theme="@style/ToolBarColorStyle"
-        android:background="@color/primary"
+        android:background="@color/obsidian_bg"
         android:elevation="0dp"
-        app:title="@string/app_name"
+        app:title="OBSIDIAN"
         app:subtitleTextColor="@color/white"
-        app:titleTextColor="@color/white">
+        app:titleTextColor="#E8E8F0">
 
 </com.google.android.material.appbar.MaterialToolbar>
