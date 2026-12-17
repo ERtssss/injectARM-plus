@@ -1,11 +1,15 @@
 #include "Server.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <pthread.h>
+#include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "Hook/GameFeatureHook.h"
+#include "Hook/KuboomReference.h"
 #include "Log.h"
 #include "Sources/Socket/Socket.h"
 #include "Utils/FbLog.h"
@@ -25,7 +29,7 @@ void applyRequest(const Request &request) {
         return;
     }
     if (request.Mode == HackMode) {
-        injectarmplus::applyFeatureChange(request.value, request.boolean, request.intValue);
+        injectarmplus::applyFeatureChange(request.value, request.boolean, request.intValue, request.text);
     }
 }
 
@@ -58,7 +62,25 @@ void *serverThread(void *) {
         if (length == sizeof(request) && isTargetRequest(request)) {
             FBLOG("server req mode=%d feat=%d val=%d b=%d", request.Mode, request.value, request.intValue, request.boolean ? 1 : 0);
             applyRequest(request);
-            Response response{true};
+            Response response{};
+            response.Success = true;
+            response.count = 0;
+            if (request.Mode == EspDataMode) {
+                std::vector<std::string> lines = injectarmplus::kuboomref::getEspData();
+                size_t pos = 0;
+                int count = 0;
+                for (const auto &line : lines) {
+                    if (count >= 64) break;
+                    size_t need = line.size() + 1;
+                    if (pos + need >= sizeof(response.data)) break;
+                    memcpy(response.data + pos, line.c_str(), line.size());
+                    pos += line.size();
+                    response.data[pos++] = '\n';
+                    count++;
+                }
+                if (pos < sizeof(response.data)) response.data[pos] = 0;
+                response.count = count;
+            }
             if (!gServer.send(&response, sizeof(response))) {
                 FBLOG("server response failed");
                 gServer.CloseClient();

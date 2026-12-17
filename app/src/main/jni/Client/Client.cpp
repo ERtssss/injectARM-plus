@@ -14,19 +14,33 @@
 static InjectClientSocket client;
 static std::mutex gClientMutex;
 
-bool sendOnce(int mode, int value, bool boolean, int intValue = 0) {
-    Request request{};
+static void fillRequest(Request &request, int mode, int value, bool boolean, int intValue, const char *text) {
+    memset(&request, 0, sizeof(request));
     request.Mode = mode;
     request.value = value;
     request.boolean = boolean;
     request.intValue = intValue;
     strncpy(request.package, INJECT_TARGET_PACKAGE, sizeof(request.package) - 1);
+    if (text != nullptr) {
+        strncpy(request.text, text, sizeof(request.text) - 1);
+    }
+}
+
+static bool sendOnce(int mode, int value, bool boolean, int intValue = 0, const char *text = nullptr, Response *outResponse = nullptr) {
+    Request request{};
+    fillRequest(request, mode, value, boolean, intValue, text);
     if (!client.send(&request, sizeof(request))) {
         return false;
     }
     Response response{};
     size_t length = client.receive(&response, sizeof(response));
-    return length == sizeof(response) && response.Success;
+    if (length != sizeof(response) || !response.Success) {
+        return false;
+    }
+    if (outResponse != nullptr) {
+        *outResponse = response;
+    }
+    return true;
 }
 
 bool isSConnected() {
@@ -51,18 +65,47 @@ int connectLocked() {
     return -1;
 }
 
-bool Send(int mode, int value, bool boolean, int intValue) {
+bool Send(int mode, int value, bool boolean, int intValue, const char *text) {
     std::lock_guard<std::mutex> lock(gClientMutex);
     if (!client.connected && connectLocked() != 0) {
         return false;
     }
-    if (!sendOnce(mode, value, boolean, intValue)) {
+    if (!sendOnce(mode, value, boolean, intValue, text)) {
         client.Close();
         if (connectLocked() != 0) {
             return false;
         }
-        return sendOnce(mode, value, boolean, intValue);
+        return sendOnce(mode, value, boolean, intValue, text);
     }
+    return true;
+}
+
+bool SendEspData(char *out, int outSize, int *count) {
+    if (out == nullptr || outSize <= 0) return false;
+    out[0] = 0;
+    if (count != nullptr) *count = 0;
+    std::lock_guard<std::mutex> lock(gClientMutex);
+    if (!client.connected && connectLocked() != 0) {
+        return false;
+    }
+    Response response{};
+    if (!sendOnce(EspDataMode, 0, false, 0, nullptr, &response)) {
+        client.Close();
+        if (connectLocked() != 0) {
+            return false;
+        }
+        if (!sendOnce(EspDataMode, 0, false, 0, nullptr, &response)) {
+            return false;
+        }
+    }
+    int n = response.count;
+    if (n < 0) n = 0;
+    if (count != nullptr) *count = n;
+    size_t maxCopy = (size_t)outSize - 1;
+    size_t copyLen = strnlen(response.data, sizeof(response.data));
+    if (copyLen > maxCopy) copyLen = maxCopy;
+    memcpy(out, response.data, copyLen);
+    out[copyLen] = 0;
     return true;
 }
 
@@ -183,6 +226,83 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
             OBFUSCATE("Toggle_Watermark"),
             OBFUSCATE("SeekBar_Camera FOV_0_120"),
             OBFUSCATE("ColorPicker_ESP color"),
+            OBFUSCATE("Category_Reference Aim & Bullet"),
+            OBFUSCATE("Toggle_Built-in Aimbot"),
+            OBFUSCATE("SeekBar_Aimbot FOV_10_180"),
+            OBFUSCATE("Toggle_Auto-Fire"),
+            OBFUSCATE("Toggle_Silent Aim (Headshot)"),
+            OBFUSCATE("SeekBar_Silent Aim FOV_5_180"),
+            OBFUSCATE("Toggle_Wallbang & Max Range"),
+            OBFUSCATE("Toggle_No Recoil"),
+            OBFUSCATE("Toggle_No Spread"),
+            OBFUSCATE("Toggle_No Camera Shake & Sway"),
+            OBFUSCATE("SeekBar_Fire Rate (10=1.0x)_10_100"),
+            OBFUSCATE("SeekBar_Damage Multiplier (10=1.0x)_10_200"),
+            OBFUSCATE("Toggle_Instant Reload"),
+            OBFUSCATE("Toggle_Infinite Ammo"),
+            OBFUSCATE("SeekBar_Shotgun Pellets_1_30"),
+            OBFUSCATE("SeekBar_Burst Fire Shots_1_15"),
+            OBFUSCATE("Toggle_Always Shoot (Run & Jump)"),
+            OBFUSCATE("Toggle_Grenade Homing & Big Radius"),
+            OBFUSCATE("Toggle_Log Server Lua (ZEvalEngine)"),
+            OBFUSCATE("Toggle_Anti-Kick & Anti-RoomBan_True"),
+            OBFUSCATE("Category_Reference ESP Overlay"),
+            OBFUSCATE("Toggle_ESP Box Simple (2D)"),
+            OBFUSCATE("Toggle_ESP Box 3D"),
+            OBFUSCATE("Toggle_ESP Line"),
+            OBFUSCATE("Spinner_ESP Line Origin_Up,Middle,Down,Left,Right"),
+            OBFUSCATE("Toggle_ESP Health"),
+            OBFUSCATE("Toggle_ESP Name"),
+            OBFUSCATE("Toggle_ESP Distance"),
+            OBFUSCATE("Toggle_ESP Skeleton (Animated)"),
+            OBFUSCATE("Toggle_Bullet Tracing (0.8s)"),
+            OBFUSCATE("Toggle_Enemy Look Direction"),
+            OBFUSCATE("Toggle_Enemy Trail (Last 10m)"),
+            OBFUSCATE("SeekBar_ESP Offset X_-100_100"),
+            OBFUSCATE("SeekBar_ESP Offset Y_-100_100"),
+            OBFUSCATE("Toggle_Wallhack Names"),
+            OBFUSCATE("Toggle_Always-On Enemy Radar"),
+            OBFUSCATE("Toggle_Reveal Invisible & Traps"),
+            OBFUSCATE("Toggle_No Fog"),
+            OBFUSCATE("SeekBar_Camera FOV (0=Off)_0_130"),
+            OBFUSCATE("Toggle_3rd Person View"),
+            OBFUSCATE("Category_Unlocks & Shop"),
+            OBFUSCATE("Toggle_Unlock All Weapons/Skins/Chars"),
+            OBFUSCATE("Toggle_Free Bomb-Mode Shop"),
+            OBFUSCATE("Toggle_Local VIP Status"),
+            OBFUSCATE("Toggle_Unlock All Character Perks"),
+            OBFUSCATE("Toggle_No Interstitial & Banner Ads"),
+            OBFUSCATE("Toggle_Instant Rewarded Ads (No Wait)"),
+            OBFUSCATE("Category_Movement & Bomb"),
+            OBFUSCATE("SeekBar_Speed Multiplier (10=1.0x)_10_50"),
+            OBFUSCATE("SeekBar_Jump & Low Gravity (10=1.0x)_10_40"),
+            OBFUSCATE("Toggle_AirJump / Walk in Air"),
+            OBFUSCATE("Button_Teleport Up (+10m)"),
+            OBFUSCATE("Toggle_Instant Bomb Plant/Defuse/Hack"),
+            OBFUSCATE("Category_Survival & PVE"),
+            OBFUSCATE("Toggle_GodMode (Local Player)"),
+            OBFUSCATE("Toggle_Anti-Flash"),
+            OBFUSCATE("Toggle_Anti-Freeze & Anti-Slow"),
+            OBFUSCATE("Toggle_No Fall Damage"),
+            OBFUSCATE("Toggle_Infinite Stamina & Fast Regen"),
+            OBFUSCATE("Toggle_Freeze / Pacify Bots & Mobs"),
+            OBFUSCATE("Toggle_1-Hit Kill Mobs & Bots"),
+            OBFUSCATE("Toggle_Safe Lab Secret Limiter_True"),
+            OBFUSCATE("Category_Console & Network"),
+            OBFUSCATE("Toggle_Show Dev GUIConsole"),
+            OBFUSCATE("InputText_Command / Lua Code"),
+            OBFUSCATE("Button_Execute GUIConsole Command"),
+            OBFUSCATE("Button_Execute ZEval Lua Code"),
+            OBFUSCATE("Toggle_Photon Fake Lag (LagSwitch)"),
+            OBFUSCATE("SeekBar_Fake Lag Delay (ms)_50_1000"),
+            OBFUSCATE("Button_Claim MasterClient"),
+            OBFUSCATE("Button_Restart Round (Master)"),
+            OBFUSCATE("Button_Add Team 1 Score +10"),
+            OBFUSCATE("Button_Spawn Zombie at Me"),
+            OBFUSCATE("Button_Retry Auto-Update Hooks"),
+            OBFUSCATE("Category_Creator Links"),
+            OBFUSCATE("ButtonLink_Telegram Channel_https://t.me/ImGui_Source_FIXNEY"),
+            OBFUSCATE("ButtonLink_Telegram Channel_https://t.me/il2cpp_src"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),
@@ -194,14 +314,23 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
 }
 
 void Changes(JNIEnv *env, jclass, jobject, jint featNum, jstring featName, jint value,
-             jboolean boolean, jstring) {
+             jboolean boolean, jstring str) {
     const char *name = featName != nullptr ? env->GetStringUTFChars(featName, nullptr) : "";
+    const char *text = str != nullptr ? env->GetStringUTFChars(str, nullptr) : nullptr;
     LOGD("feature %d %s value=%d bool=%d", featNum, name, value, boolean);
-    if (featName != nullptr) {
-        env->ReleaseStringUTFChars(featName, name);
-    }
-    bool sent = Send(HackMode, featNum, boolean == JNI_TRUE, value);
+    bool sent = Send(HackMode, featNum, boolean == JNI_TRUE, value, text);
     LOGD("feature send %d %s", featNum, sent ? "ok" : "fail");
+    if (str != nullptr) env->ReleaseStringUTFChars(str, text);
+    if (featName != nullptr) env->ReleaseStringUTFChars(featName, name);
+}
+
+jstring MenuGetEspData(JNIEnv *env, jobject) {
+    char buffer[INJECT_ESP_DATA_MAX];
+    int count = 0;
+    if (!SendEspData(buffer, sizeof(buffer), &count)) {
+        return env->NewStringUTF("");
+    }
+    return env->NewStringUTF(buffer);
 }
 
 int RegisterMenu(JNIEnv *env) {
@@ -216,6 +345,7 @@ int RegisterMenu(JNIEnv *env) {
             {OBFUSCATE("Diag"), OBFUSCATE("()Ljava/lang/String;"), reinterpret_cast<void *>(MenuDiag)},
             {OBFUSCATE("InitServer"), OBFUSCATE("()V"), reinterpret_cast<void *>(MenuInitServer)},
             {OBFUSCATE("Stop"), OBFUSCATE("()V"), reinterpret_cast<void *>(MenuStop)},
+            {OBFUSCATE("GetEspData"), OBFUSCATE("()Ljava/lang/String;"), reinterpret_cast<void *>(MenuGetEspData)},
     };
     jclass clazz = env->FindClass(OBFUSCATE("com/android/support/Menu"));
     if (clazz == nullptr) {
