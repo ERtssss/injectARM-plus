@@ -57,9 +57,10 @@ class MainActivity : LoadingActivity() {
             } catch (e: Exception) {
                 Log.e(TAG, "Error in onAfterMainActivityOnCreate: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Critical error in onCreate: ${e.message}")
-            showErrorDialog("Failed to initialize app: ${e.message}")
+        } catch (e: Throwable) {
+            Log.e(TAG, "Critical error in onCreate", e)
+            val detail = e.stackTraceToString().take(1500)
+            showErrorDialog("Failed to initialize app: ${e.javaClass.simpleName}: ${e.message}\n\n$detail")
         }
     }
 
