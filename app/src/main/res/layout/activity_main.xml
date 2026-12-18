@@ -105,6 +105,7 @@
                     android:textAllCaps="true"
                     android:textColor="#E8E8F0"
                     android:textSize="18sp"
+                    app:backgroundTint="@null"
                     app:cornerRadius="14dp"
                     app:elevation="0dp" />
 
