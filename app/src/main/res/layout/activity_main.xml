@@ -134,6 +134,29 @@
                     app:strokeColor="#2A2A3D"
                     app:strokeWidth="1dp" />
 
+            <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:alpha="0.3"
+                    android:background="@color/obsidian_border" />
+
+            <com.google.android.material.button.MaterialButton
+                    android:id="@+id/device_spoofer_button"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.1"
+                    android:text="DEVICE SPOOFER"
+                    android:textAllCaps="true"
+                    android:textColor="#6B7280"
+                    android:textSize="13sp"
+                    app:cornerRadius="12dp"
+                    app:strokeColor="#2A2A3D"
+                    app:strokeWidth="1dp" />
+
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

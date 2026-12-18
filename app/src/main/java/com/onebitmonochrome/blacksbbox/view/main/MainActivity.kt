@@ -17,6 +17,7 @@ import com.onebitmonochrome.blacksbbox.util.LogExporter
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
+import com.onebitmonochrome.blacksbbox.view.spoof.DeviceSpoofingActivity
 import top.niunaijun.blackbox.BlackBoxCore
 
 class MainActivity : LoadingActivity() {
@@ -46,8 +47,11 @@ class MainActivity : LoadingActivity() {
 
             setContentView(viewBinding.root)
             initToolbar(viewBinding.toolbarLayout.toolbar, R.string.app_name)
-            viewBinding.injectButton.setOnClickListener { inject() }
-            viewBinding.logsButton.setOnClickListener { exportLogs() }
+        viewBinding.injectButton.setOnClickListener { inject() }
+        viewBinding.logsButton.setOnClickListener { exportLogs() }
+        viewBinding.deviceSpooferButton.setOnClickListener {
+            DeviceSpoofingActivity.start(this, 0)
+        }
 
             checkStoragePermission()
             checkVpnPermission()
