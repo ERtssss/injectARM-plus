@@ -19,7 +19,7 @@
             android:id="@+id/obsidian_logo"
             android:layout_width="200dp"
             android:layout_height="200dp"
-            android:src="@mipmap/ic_launcher"
+            android:src="@drawable/ic_launcher_adaptive_foreground"
             android:contentDescription="OBSIDIAN"
             app:layout_constraintBottom_toTopOf="@id/inject_title"
             app:layout_constraintEnd_toEndOf="parent"
