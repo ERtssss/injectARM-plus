@@ -117,114 +117,18 @@ public class Menu {
     String[] allFeatures;
     final String[] CATEGORIES = {"COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"};
     final int[][] CATEGORY_INDEXES = {
-            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82},
-            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102},
-            {1, 2, 3, 4, 12, 13, 9, 103, 104, 105, 106, 107, 108, 109},
-            {7, 32, 6, 15, 17, 16, 5, 25, 33, 110, 111, 112, 113, 114, 115},
-            {0, 14, 23, 28, 24, 20, 21, 18, 19, 116, 117, 118, 119, 120, 121, 122, 123, 124},
-            {27, 51, 22, 60, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139}
+            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8},
+            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50},
+            {1, 2, 3, 4, 12, 13, 9},
+            {7, 32, 6, 15, 17, 16, 5, 25, 33},
+            {0, 14, 23, 28, 24, 20, 21, 18, 19},
+            {27, 51, 22, 60}
     };
     int activeCategory = 0;
     LinearLayout.LayoutParams scrlLLExpanded, scrlLL;
     WindowManager mWindowManager;
     WindowManager.LayoutParams vmParams;
     FrameLayout rootFrame;
-    FrameLayout espFrame;
-    EspOverlayView espView;
-    WindowManager.LayoutParams espParams;
-    final Handler espHandler = new Handler();
-    Runnable espRunnable;
-    boolean espOverlayStarted;
-
-    class EspOverlayView extends android.view.View {
-        String[] lines = new String[0];
-        android.graphics.Paint boxPaint = new android.graphics.Paint();
-        android.graphics.Paint linePaint = new android.graphics.Paint();
-        android.graphics.Paint textPaint = new android.graphics.Paint();
-        EspOverlayView(Context context) {
-            super(context);
-            boxPaint.setColor(Color.parseColor("#CC00D9FF"));
-            boxPaint.setStyle(android.graphics.Paint.Style.STROKE);
-            boxPaint.setStrokeWidth(2f);
-            boxPaint.setAntiAlias(true);
-            linePaint.setColor(Color.parseColor("#E600D9FF"));
-            linePaint.setStyle(android.graphics.Paint.Style.STROKE);
-            linePaint.setStrokeWidth(1.5f);
-            linePaint.setAntiAlias(true);
-            textPaint.setColor(Color.parseColor("#E8FFFFFF"));
-            textPaint.setTextSize(dp(11));
-            textPaint.setAntiAlias(true);
-        }
-        void setData(String data) {
-            if (data == null || data.length() == 0) lines = new String[0];
-            else lines = data.split("\n");
-            postInvalidate();
-        }
-        float px(String value) {
-            return Float.parseFloat(value) * getWidth();
-        }
-        float py(String value) {
-            return Float.parseFloat(value) * getHeight();
-        }
-        void drawPairs(android.graphics.Canvas canvas, String data, int count) {
-            if (data == null || data.length() == 0) return;
-            String[] values = data.split(",");
-            for (int i = 0; i + 1 < values.length && i + 1 < count; i += 2) {
-                float x = px(values[i]);
-                float y = py(values[i + 1]);
-                if (i >= 2) canvas.drawLine(px(values[i - 2]), py(values[i - 1]), x, y, linePaint);
-                canvas.drawCircle(x, y, 1.5f, linePaint);
-            }
-        }
-        @Override
-        protected void onDraw(android.graphics.Canvas canvas) {
-            super.onDraw(canvas);
-            if (getWidth() <= 0 || getHeight() <= 0) return;
-            for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
-                if (line == null || line.length() == 0) continue;
-                String[] p = line.split("\\|");
-                try {
-                    if ("E".equals(p[0]) && p.length >= 11) {
-                        float cx = px(p[1]);
-                        float top = py(p[2]);
-                        float bottom = py(p[3]);
-                        float halfW = Float.parseFloat(p[4]) * getWidth();
-                        float headX = px(p[5]);
-                        canvas.drawRect(cx - halfW, top, cx + halfW, bottom, boxPaint);
-                        canvas.drawLine(headX, top, headX, bottom, linePaint);
-                        if (p.length >= 13 && "1".equals(p[11])) {
-                            String[] c = p[12].split(",");
-                            int[][] edges = {{0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7}};
-                            for (int[] e : edges) {
-                                if (e[1] * 2 + 1 < c.length) {
-                                    canvas.drawLine(px(c[e[0] * 2]), py(c[e[0] * 2 + 1]), px(c[e[1] * 2]), py(c[e[1] * 2 + 1]), linePaint);
-                                }
-                            }
-                        }
-                        if (p.length >= 15 && "1".equals(p[13])) drawPairs(canvas, p[14], 32);
-                        if (p.length >= 17 && "1".equals(p[15])) drawPairs(canvas, p[16], 4);
-                        String name = p.length >= 18 ? p[17] : "";
-                        int hp = 0;
-                        int maxHp = 0;
-                        try { hp = Integer.parseInt(p[8]); maxHp = Integer.parseInt(p[9]); } catch (Throwable ignored2) { }
-                        if (maxHp > 0) {
-                            float barW = Math.max(28f, halfW * 2f);
-                            canvas.drawRect(cx - barW / 2f, top - dp(7), cx + barW / 2f, top - dp(3), linePaint);
-                            float ratio = Math.max(0f, Math.min(1f, (float) hp / (float) maxHp));
-                            canvas.drawRect(cx - barW / 2f, top - dp(7), cx - barW / 2f + barW * ratio, top - dp(3), boxPaint);
-                        }
-                        if (name.length() > 0) canvas.drawText(name, cx - halfW, top - dp(9), textPaint);
-                    } else if ("P".equals(p[0]) && p.length >= 3) {
-                        drawPairs(canvas, p[2], 40);
-                    } else if ("B".equals(p[0]) && p.length >= 5) {
-                        canvas.drawLine(px(p[1]), py(p[2]), px(p[3]), py(p[4]), linePaint);
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-    }
     SnowView mExpandedContainer; //Menu container that draws the falling snow in the background
     TextView openButton; //Button that opens the mod zc42
     TextView zc61; //Title of the zc42
@@ -257,8 +161,6 @@ public class Menu {
     native boolean IsConnected();
 
     native void Stop();
-
-    native String GetEspData();
 
     public void connectServer() {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
@@ -525,7 +427,6 @@ selectCategory(categoryIndex);
 
     public void ShowMenu() {
 rootFrame.addView(mRootContainer);
-        startEspOverlay();
 
         final Handler handler = new Handler();
         handler.postDelayed(new Runnable() {
@@ -1729,56 +1630,6 @@ GradientDrawable tint = new GradientDrawable();
         return new LayerDrawable(new Drawable[]{tint, card});
     }
 
-    private void startEspOverlay() {
-        if (espOverlayStarted || mWindowManager == null) return;
-        try {
-            espFrame = new FrameLayout(getContext);
-            espView = new EspOverlayView(getContext);
-            espFrame.addView(espView, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-            int iparams = Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O ? 2038 : 2002;
-            espParams = new WindowManager.LayoutParams(
-                    MATCH_PARENT,
-                    MATCH_PARENT,
-                    iparams,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE |
-                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
-                            WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                    PixelFormat.TRANSLUCENT);
-            espParams.gravity = Gravity.TOP | Gravity.START;
-            mWindowManager.addView(espFrame, espParams);
-            espOverlayStarted = true;
-            espRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if (espView != null) {
-                            espView.setData(GetEspData());
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                    espHandler.postDelayed(this, 180);
-                }
-            };
-            espHandler.postDelayed(espRunnable, 180);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void stopEspOverlay() {
-        try {
-            if (espRunnable != null) espHandler.removeCallbacks(espRunnable);
-            if (espOverlayStarted && mWindowManager != null && espFrame != null) {
-                mWindowManager.removeView(espFrame);
-            }
-        } catch (Throwable ignored) {
-        }
-        espOverlayStarted = false;
-        espRunnable = null;
-        espFrame = null;
-        espView = null;
-    }
-
     private void showLogsDialog() {
 try {
             String logs = getLogsSafe();
@@ -2012,7 +1863,6 @@ if (rootFrame != null) {
     }
 
     public void onDestroy() {
-stopEspOverlay();
 if (rootFrame != null) {
             mWindowManager.removeView(rootFrame);
         }
