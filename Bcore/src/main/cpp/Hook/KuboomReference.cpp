@@ -490,11 +490,21 @@ MethodRef resolve(const char *image, const char *ns, const char *cls, const char
 }
 
 MethodRef resolveTyped(const char *image, const char *ns, const char *cls, const char *name,
-                       const char *argType, int args) {
-    char *types[1] = {const_cast<char *>(argType)};
+                       std::vector<const char *> types) {
+    if (types.empty() || types.size() > 8) {
+        return {};
+    }
+    char *args[8] = {};
+    for (size_t i = 0; i < types.size(); ++i) {
+        if (types[i] == nullptr) {
+            return {};
+        }
+        args[i] = const_cast<char *>(types[i]);
+    }
+    int argsCount = static_cast<int>(types.size());
     MethodRef result;
-    result.ptr = Il2CppGetMethodOffset(image, ns, cls, name, types, args);
-    result.info = Il2CppGetMethodInfo(image, ns, cls, name, args);
+    result.ptr = Il2CppGetMethodOffset(image, ns, cls, name, args, argsCount);
+    result.info = Il2CppGetMethodInfo(image, ns, cls, name, argsCount);
     return result;
 }
 
@@ -1933,7 +1943,7 @@ void resolveAndInstall() {
         mInjectionStart = resolve(kGameImage, kDetectorNamespace, "InjectionDetector", "StartDetectionInternal", 1);
         mInjectionDetected = resolve(kGameImage, kDetectorNamespace, "InjectionDetector", "OnInjectionDetected", 0);
         mBarkDogEat = resolve(kGameImage, "com.nbsh", "BarkDog", "Eat", 0);
-        mZEvalExec = resolveTyped(kGameImage, "", "ZEvalEngine", "Exec", "System.String", 2);
+        mZEvalExec = resolve(kGameImage, "", "ZEvalEngine", "Exec", 2);
         mNetworkKick = resolve(kGameImage, "", "NetworkObject", "_KickPlayer", 2);
         mNetworkBan = resolve(kGameImage, "", "NetworkObject", "_BanPlayer", 2);
         mNetworkClose = resolve(kGameImage, "", "MunityNetwork", "CloseConnection", 1);
@@ -2035,7 +2045,7 @@ void resolveAndInstall() {
         mCameraProject = resolve(kCoreImage, "UnityEngine", "Camera", "WorldToScreenPoint", 1);
         mScreenWidth = resolve(kCoreImage, "UnityEngine", "Screen", "get_width", 0);
         mScreenHeight = resolve(kCoreImage, "UnityEngine", "Screen", "get_height", 0);
-        mObscuredFloat = resolveTyped(kAcImage, "CodeStage.AntiCheat.ObscuredTypes", "ObscuredFloat", "op_Implicit", "System.Single", 1);
+        mObscuredFloat = resolveTyped(kAcImage, "CodeStage.AntiCheat.ObscuredTypes", "ObscuredFloat", "op_Implicit", {"System.Single"});
 
         offBCSPlayer = fieldOffset(kGameImage, "", "BattleControllerScript", "ps");
         offBCSNetwork = fieldOffset(kGameImage, "", "BattleControllerScript", "NO");
