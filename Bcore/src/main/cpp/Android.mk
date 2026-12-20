@@ -33,6 +33,8 @@ LOCAL_SRC_FILES := BoxCore.cpp \
 Server/Server.cpp \
 Server/Sources/Socket/Socket.cpp \
 Hook/GameFeatureHook.cpp \
+Hook/HookRegistry.cpp \
+Hook/KuboomReference.cpp \
 SDK/Unity/Il2Cpp.cpp \
 hidden_api.cpp \
 IO.cpp \

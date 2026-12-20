@@ -6,7 +6,7 @@
 namespace injectarmplus {
 
 void installGameHooks(JavaVM *vm);
-void applyFeatureChange(int feature, bool enabled, int value);
+void applyFeatureChange(int feature, bool enabled, int value, const char *text = nullptr);
 bool getFeatureBool(int feature);
 
 }

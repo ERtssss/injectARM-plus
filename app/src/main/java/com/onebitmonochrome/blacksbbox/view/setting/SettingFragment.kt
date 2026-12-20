@@ -47,6 +47,7 @@ class SettingFragment : PreferenceFragmentCompat() {
 
         initHostSigningFallback()
         initInstantFreezeButton()
+        initRageModeMenu()
 
         if (Build.VERSION.SDK_INT >= 34) {
             val vpnPref = findPreference<SwitchPreferenceCompat>("use_vpn_network")
@@ -138,6 +139,45 @@ class SettingFragment : PreferenceFragmentCompat() {
                 .show()
 
             // Cancel immediate enabling; we'll apply it if the user confirms.
+            false
+        }
+    }
+
+    private fun initRageModeMenu() {
+        val pref = findPreference<SwitchPreferenceCompat>("rage_mode_menu") ?: return
+
+        var programmaticChange = false
+        pref.setOnPreferenceChangeListener { _, newValue ->
+            if (programmaticChange) {
+                return@setOnPreferenceChangeListener true
+            }
+
+            val enable = (newValue == true)
+            if (!enable) {
+                return@setOnPreferenceChangeListener true
+            }
+
+            AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.rage_mode_menu_dialog_title)
+                    .setMessage(R.string.rage_mode_menu_dialog_message)
+                    .setPositiveButton(R.string.enable) { _, _ ->
+                        programmaticChange = true
+                        try {
+                            pref.isChecked = true
+                        } finally {
+                            programmaticChange = false
+                        }
+                    }
+                    .setNegativeButton(R.string.cancel) { _, _ ->
+                        programmaticChange = true
+                        try {
+                            pref.isChecked = false
+                        } finally {
+                            programmaticChange = false
+                        }
+                    }
+                    .show()
+
             false
         }
     }
