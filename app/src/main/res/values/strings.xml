@@ -121,11 +121,6 @@
     <string name="freeze_app_instantly_dialog_title">Freeze App instantly</string>
     <string name="freeze_app_instantly_dialog_message">This adds a dedicated freeze button to apps while they are running, so you can stop and freeze them instantly whenever you want. Think of it as an Instagram Kill Button. End the doomscrolling.</string>
 
-    <string name="rage_mode_menu_title">Kuboom Rage Menu</string>
-    <string name="rage_mode_menu_summary">When enabled, show the full Rage Menu 2. When disabled, use Obsidian Legit visuals mode.</string>
-    <string name="rage_mode_menu_dialog_title">Kuboom Rage Menu</string>
-    <string name="rage_mode_menu_dialog_message">Enable full Rage Menu 2 with combat/risk features. Disable for Obsidian Legit mode focused on safe visual customization.</string>
-
     <string name="auto_freeze_toggle_button">Toggle auto-freeze</string>
     <string name="auto_freeze_toggle_title">Activate auto-freeze?</string>
     <string name="auto_freeze_toggle_message">This button allows Black\'s BlackBox to freeze any app and any activity when you leave Black\'s BlackBox. Activate it?</string>

@@ -1,8 +1,5 @@
 #include "GameFeatureHook.h"
 
-#include "HookRegistry.h"
-#include "KuboomReference.h"
-
 #include "../Dobby/dobby.h"
 #include "../Log.h"
 #include "../SDK/Unity/Il2Cpp.h"
@@ -17,7 +14,6 @@
 #include <cstring>
 #include <mutex>
 #include <pthread.h>
-#include <string>
 #include <unistd.h>
 #include <vector>
 
@@ -28,11 +24,6 @@ const char *kCoreImage = "UnityEngine.CoreModule.dll";
 const char *kLegacyCoreImage = "UnityEngine.dll";
 const char *kPhysicsImage = "UnityEngine.PhysicsModule.dll";
 const char *kAcNamespace = "CodeStage.AntiCheat.Detectors";
-
-bool saneObject(void *object) {
-    uintptr_t value = reinterpret_cast<uintptr_t>(object);
-    return value > 0x10000 && (value & 7) == 0;
-}
 
 enum FeatureId {
     FeatureNoDeath = 0,
@@ -98,8 +89,7 @@ enum FeatureId {
     FeatureWatermark = 60,
     FeatureFovChanger = 61,
     FeatureEspColor = 62,
-    FeatureReferenceBase = 63,
-    FeatureCount = 140,
+    FeatureCount = 63,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -771,14 +761,10 @@ void resolveFunctions() {
 }
 
 bool hookAt(void *target, void *replacement, void **original) {
-    if (target == nullptr || !injectarmplus::hookreg::claimHook(target, injectarmplus::hookreg::OwnerLegacy)) {
+    if (target == nullptr) {
         return false;
     }
-    if (DobbyHook(target, replacement, original) == 0) {
-        return true;
-    }
-    injectarmplus::hookreg::releaseHook(target, injectarmplus::hookreg::OwnerLegacy);
-    return false;
+    return DobbyHook(target, replacement, original) == 0;
 }
 
 void tryInstallHooks() {
@@ -841,26 +827,26 @@ void *gameHookThread(void *) {
 }
 
 bool isLocal(void *player) {
-    return saneObject(player) && isLocalPlayer != nullptr &&
+    return player != nullptr && isLocalPlayer != nullptr &&
            reinterpret_cast<bool (*)(void *)>(isLocalPlayer)(player);
 }
 
 int teamOf(void *player) {
-    if (!saneObject(player) || fieldTeamOffset == static_cast<size_t>(-1)) {
+    if (player == nullptr || fieldTeamOffset == static_cast<size_t>(-1)) {
         return -1;
     }
     return *reinterpret_cast<int *>(static_cast<char *>(player) + fieldTeamOffset);
 }
 
 bool isPawnDead(void *player) {
-    if (!saneObject(player) || fieldPawnDeadOffset == static_cast<size_t>(-1)) {
+    if (player == nullptr || fieldPawnDeadOffset == static_cast<size_t>(-1)) {
         return false;
     }
     return *reinterpret_cast<bool *>(static_cast<char *>(player) + fieldPawnDeadOffset);
 }
 
 void registerPlayer(void *player) {
-    if (!saneObject(player)) {
+    if (player == nullptr) {
         return;
     }
     for (void *existing : gPlayerList) {
@@ -1019,12 +1005,12 @@ void refreshScenePlayers() {
 }
 
 Vec3 entityPosition(void *entity) {
-    if (!saneObject(entity) || getComponentTransform == nullptr || getTransformPosition == nullptr ||
+    if (entity == nullptr || getComponentTransform == nullptr || getTransformPosition == nullptr ||
         miGetComponentTransform == nullptr || miGetTransformPosition == nullptr) {
         return Vec3{0.0f, 0.0f, 0.0f};
     }
     void *transform = getComponentTransform(entity, miGetComponentTransform);
-    return saneObject(transform) ? getTransformPosition(transform, miGetTransformPosition) : Vec3{0.0f, 0.0f, 0.0f};
+    return transform != nullptr ? getTransformPosition(transform, miGetTransformPosition) : Vec3{0.0f, 0.0f, 0.0f};
 }
 
 float aimBoneOffset() {
@@ -1865,9 +1851,6 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     bool showTeammates = gEspTeammates.load();
     if (gEsp.load()) {
         for (void *player : gPlayerList) {
-            if (!saneObject(player)) {
-                continue;
-            }
             if (showTeammates) {
                 if (player == gLocalPlayer || isPawnDead(player)) {
                     continue;
@@ -2454,12 +2437,12 @@ void installJniSpoofHooks(JNIEnv *env) {
         void *callObjectV = table[35];
         void *callStaticV = table[115];
         if (callObjectV != nullptr) {
-            hookAt(callObjectV, reinterpret_cast<void *>(spoofCallObjectV),
-                   reinterpret_cast<void **>(&gOrigCallObjectV));
+            DobbyHook(callObjectV, reinterpret_cast<void *>(spoofCallObjectV),
+                      reinterpret_cast<void **>(&gOrigCallObjectV));
         }
         if (callStaticV != nullptr) {
-            hookAt(callStaticV, reinterpret_cast<void *>(spoofCallStaticV),
-                   reinterpret_cast<void **>(&gOrigCallStaticV));
+            DobbyHook(callStaticV, reinterpret_cast<void *>(spoofCallStaticV),
+                      reinterpret_cast<void **>(&gOrigCallStaticV));
         }
     }
     gJniSpoofInstalled = true;
@@ -2477,26 +2460,25 @@ void installDeviceSpoofHooks() {
     }
     void *md5Str = Il2CppGetMethodOffset(kGameImage, "", "AuxFunc", "GetMD5", 1);
     if (md5Str != nullptr) {
-        hookAt(md5Str, reinterpret_cast<void *>(spoofMd5Str), reinterpret_cast<void **>(&origSpoofMd5Str));
+        DobbyHook(md5Str, reinterpret_cast<void *>(spoofMd5Str), reinterpret_cast<void **>(&origSpoofMd5Str));
     }
     void *md5Obj = Il2CppGetMethodOffset(kGameImage, "", "AuxFunc", "GetMD5", 2);
     if (md5Obj != nullptr) {
-        hookAt(md5Obj, reinterpret_cast<void *>(spoofMd5Obj), reinterpret_cast<void **>(&origSpoofMd5Obj));
+        DobbyHook(md5Obj, reinterpret_cast<void *>(spoofMd5Obj), reinterpret_cast<void **>(&origSpoofMd5Obj));
     }
     void *barkDog = Il2CppGetMethodOffset(kGameImage, "com.nbsh", "BarkDog", "Eat", 0);
     if (barkDog != nullptr) {
-        hookAt(barkDog, reinterpret_cast<void *>(spoofBarkDogEat), reinterpret_cast<void **>(&origSpoofBarkDogEat));
+        DobbyHook(barkDog, reinterpret_cast<void *>(spoofBarkDogEat), reinterpret_cast<void **>(&origSpoofBarkDogEat));
     }
     gDeviceSpoofInstalled = true;
 }
 
-}
+}  // namespace
 
 namespace injectarmplus {
 
 void installGameHooks(JavaVM *vm) {
     gVm = vm;
-    kuboomref::start(vm);
     if (gInstallerStarted.exchange(true)) {
         return;
     }
@@ -2506,17 +2488,8 @@ void installGameHooks(JavaVM *vm) {
     }
 }
 
-void applyFeatureChange(int feature, bool enabled, int value, const char *text) {
-    const std::string textValue = text != nullptr ? text : "";
+void applyFeatureChange(int feature, bool enabled, int value) {
     if (feature < 0 || feature >= FeatureCount) {
-        return;
-    }
-    int refFeature = kuboomref::mapFeature(feature);
-    if (refFeature != 0) {
-        kuboomref::applyFeatureChange(refFeature, enabled, value, textValue);
-        return;
-    }
-    if (feature >= FeatureReferenceBase) {
         return;
     }
     switch (feature) {
@@ -2761,13 +2734,6 @@ void applyFeatureChange(int feature, bool enabled, int value, const char *text) 
 }
 
 bool getFeatureBool(int feature) {
-    int refFeature = kuboomref::mapFeature(feature);
-    if (refFeature != 0) {
-        return kuboomref::getFeatureBool(refFeature);
-    }
-    if (feature >= FeatureReferenceBase && feature < FeatureCount) {
-        return false;
-    }
     switch (feature) {
         case FeatureNoDeath: return gNoDeath.load();
         case FeatureInfiniteAmmo: return gInfiniteAmmo.load();
@@ -2819,4 +2785,4 @@ bool getFeatureBool(int feature) {
     }
 }
 
-}
+}  // namespace injectarmplus

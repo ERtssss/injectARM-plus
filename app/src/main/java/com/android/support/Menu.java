@@ -112,223 +112,23 @@ public class Menu {
     RelativeLayout mCollapsed, mRootContainer;
     LinearLayout mExpanded, mods, mCollapse;
     LinearLayout sideNav, contentColumn;
-    LinearLayout[] categoryViews = new LinearLayout[0];
-    TextView[] navButtons = new TextView[0];
+    LinearLayout[] categoryViews = new LinearLayout[6];
+    TextView[] navButtons = new TextView[6];
     String[] allFeatures;
-    final String[] RAGE_CATEGORIES = {"COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"};
-    final int[][] RAGE_CATEGORY_INDEXES = {
-            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82},
-            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102},
-            {1, 2, 3, 4, 12, 13, 9, 103, 104, 105, 106, 107, 108, 109},
-            {7, 32, 6, 15, 17, 16, 5, 25, 33, 110, 111, 112, 113, 114, 115},
-            {0, 14, 23, 28, 24, 20, 21, 18, 19, 116, 117, 118, 119, 120, 121, 122, 123, 124},
-            {27, 51, 22, 60, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139}
+    final String[] CATEGORIES = {"COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"};
+    final int[][] CATEGORY_INDEXES = {
+            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8},
+            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50},
+            {1, 2, 3, 4, 12, 13, 9},
+            {7, 32, 6, 15, 17, 16, 5, 25, 33},
+            {0, 14, 23, 28, 24, 20, 21, 18, 19},
+            {27, 51, 22, 60}
     };
-    final String[] LEGIT_CATEGORIES = {"VISUALS", "ESP", "WORLD", "HUD", "STYLE"};
-    final int[][] LEGIT_CATEGORY_INDEXES = {
-            {10, 36, 35, 54, 42, 43, 44, 45, 46, 52, 53, 55, 29, 47, 48, 62},
-            {83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99},
-            {100, 101, 102, 50, 49},
-            {58, 59, 60, 56, 41},
-            {103, 104, 106, 108, 109, 137, 138, 139}
-    };
-    String[] CATEGORIES = RAGE_CATEGORIES;
-    int[][] CATEGORY_INDEXES = RAGE_CATEGORY_INDEXES;
-    boolean rageMode = false;
     int activeCategory = 0;
     LinearLayout.LayoutParams scrlLLExpanded, scrlLL;
     WindowManager mWindowManager;
     WindowManager.LayoutParams vmParams;
     FrameLayout rootFrame;
-    FrameLayout espFrame;
-    EspOverlayView espView;
-    WindowManager.LayoutParams espParams;
-    final Handler espHandler = new Handler();
-    Runnable espRunnable;
-    boolean espOverlayStarted;
-
-    class EspOverlayView extends android.view.View {
-        String[] lines = new String[0];
-        android.graphics.Paint boxPaint = new android.graphics.Paint();
-        android.graphics.Paint linePaint = new android.graphics.Paint();
-        android.graphics.Paint textPaint = new android.graphics.Paint();
-        android.graphics.Paint hudPaint = new android.graphics.Paint();
-        android.graphics.Paint crosshairPaint = new android.graphics.Paint();
-        long lastFrameMs = 0L;
-        float fpsSmoothed = 0f;
-        EspOverlayView(Context context) {
-            super(context);
-            boxPaint.setColor(Color.parseColor("#CC00D9FF"));
-            boxPaint.setStyle(android.graphics.Paint.Style.STROKE);
-            boxPaint.setStrokeWidth(2f);
-            boxPaint.setAntiAlias(true);
-            linePaint.setColor(Color.parseColor("#E600D9FF"));
-            linePaint.setStyle(android.graphics.Paint.Style.STROKE);
-            linePaint.setStrokeWidth(1.5f);
-            linePaint.setAntiAlias(true);
-            textPaint.setColor(Color.parseColor("#E8FFFFFF"));
-            textPaint.setTextSize(dp(11));
-            textPaint.setAntiAlias(true);
-            hudPaint.setColor(Color.parseColor("#E8FFFFFF"));
-            hudPaint.setTextSize(dp(12));
-            hudPaint.setAntiAlias(true);
-            hudPaint.setTypeface(Typeface.MONOSPACE);
-            crosshairPaint.setColor(Color.parseColor("#D9FFFFFF"));
-            crosshairPaint.setStyle(android.graphics.Paint.Style.STROKE);
-            crosshairPaint.setStrokeWidth(dp(1.5f));
-            crosshairPaint.setAntiAlias(true);
-        }
-        void setData(String data) {
-            if (data == null || data.length() == 0) lines = new String[0];
-            else lines = data.split("\n");
-            postInvalidate();
-        }
-        float px(String value) {
-            return Float.parseFloat(value) * getWidth();
-        }
-        float py(String value) {
-            return Float.parseFloat(value) * getHeight();
-        }
-        int prefInt(int key, int def) {
-            try {
-                int v = Preferences.with(getContext).readInt(key);
-                return v == 0 ? def : v;
-            } catch (Throwable ignored) {
-                return def;
-            }
-        }
-        boolean prefBool(int key, boolean def) {
-            try {
-                return Preferences.with(getContext).readBoolean(key, def);
-            } catch (Throwable ignored) {
-                return def;
-            }
-        }
-        int espColor() {
-            int alpha = prefInt(2004, 220);
-            int base = Color.parseColor("#00D9FF");
-            if (prefBool(2006, false)) {
-                float hue = (System.currentTimeMillis() % 2400L) * (360f / 2400f);
-                base = Color.HSVToColor(new float[]{hue, 0.9f, 1f});
-            } else {
-                int stored = Preferences.with(getContext).readInt(62);
-                if (stored != 0) base = 0xFF000000 | (stored & 0xFFFFFF);
-            }
-            return (Math.max(40, Math.min(255, alpha)) << 24) | (base & 0x00FFFFFF);
-        }
-        void applyStyle() {
-            int c = espColor();
-            boxPaint.setColor(c);
-            linePaint.setColor(c);
-            textPaint.setColor((prefInt(2004, 220) << 24) | 0x00FFFFFF);
-            boxPaint.setStrokeWidth(dp(prefInt(2002, 2)));
-            linePaint.setStrokeWidth(dp(prefInt(2001, 2)));
-            textPaint.setTextSize(dp(prefInt(2003, 11)));
-            if (prefBool(2005, true)) {
-                boxPaint.setShadowLayer(dp(4), 0, 0, c);
-                linePaint.setShadowLayer(dp(3), 0, 0, c);
-            } else {
-                boxPaint.clearShadowLayer();
-                linePaint.clearShadowLayer();
-            }
-            setLayerType(prefBool(2005, true) ? LAYER_TYPE_SOFTWARE : LAYER_TYPE_HARDWARE, null);
-        }
-        void drawPairs(android.graphics.Canvas canvas, String data, int count) {
-            if (data == null || data.length() == 0) return;
-            String[] values = data.split(",");
-            for (int i = 0; i + 1 < values.length && i + 1 < count; i += 2) {
-                float x = px(values[i]);
-                float y = py(values[i + 1]);
-                if (i >= 2) canvas.drawLine(px(values[i - 2]), py(values[i - 1]), x, y, linePaint);
-                if (prefBool(2012, true)) canvas.drawCircle(x, y, dp(1.2f), linePaint);
-            }
-        }
-        void drawHud(android.graphics.Canvas canvas) {
-            boolean wm = prefBool(2020, true);
-            boolean fps = prefBool(2021, true);
-            boolean cross = prefBool(2022, false);
-            long now = System.currentTimeMillis();
-            if (lastFrameMs > 0) {
-                float inst = 1000f / Math.max(1f, (float) (now - lastFrameMs));
-                fpsSmoothed = fpsSmoothed == 0f ? inst : (fpsSmoothed * 0.85f + inst * 0.15f);
-            }
-            lastFrameMs = now;
-            if (wm || fps) {
-                String text = (wm ? "OBSIDIAN LEGIT" : "") + ((wm && fps) ? "  |  " : "") + (fps ? String.format(java.util.Locale.US, "%.0f FPS", fpsSmoothed) : "");
-                hudPaint.setColor(espColor());
-                canvas.drawText(text, dp(12), dp(28), hudPaint);
-            }
-            if (cross) {
-                float cx = getWidth() / 2f;
-                float cy = getHeight() / 2f;
-                float size = dp(prefInt(2023, 10));
-                float gap = dp(prefInt(2024, 4));
-                crosshairPaint.setColor(espColor());
-                crosshairPaint.setStrokeWidth(dp(1.5f));
-                canvas.drawLine(cx - size, cy, cx - gap, cy, crosshairPaint);
-                canvas.drawLine(cx + gap, cy, cx + size, cy, crosshairPaint);
-                canvas.drawLine(cx, cy - size, cx, cy - gap, crosshairPaint);
-                canvas.drawLine(cx, cy + gap, cx, cy + size, crosshairPaint);
-            }
-        }
-        @Override
-        protected void onDraw(android.graphics.Canvas canvas) {
-            super.onDraw(canvas);
-            if (getWidth() <= 0 || getHeight() <= 0) return;
-            applyStyle();
-            drawHud(canvas);
-            for (int i = 0; i < lines.length; i++) {
-                String line = lines[i];
-                if (line == null || line.length() == 0) continue;
-                String[] p = line.split("\\|");
-                try {
-                    if ("E".equals(p[0]) && p.length >= 11) {
-                        float cx = px(p[1]);
-                        float top = py(p[2]);
-                        float bottom = py(p[3]);
-                        float halfW = Float.parseFloat(p[4]) * getWidth();
-                        float headX = px(p[5]);
-                        canvas.drawRect(cx - halfW, top, cx + halfW, bottom, boxPaint);
-                        canvas.drawLine(headX, top, headX, bottom, linePaint);
-                        if (p.length >= 13 && "1".equals(p[11])) {
-                            String[] c = p[12].split(",");
-                            int[][] edges = {{0,1},{1,2},{2,3},{3,0},{4,5},{5,6},{6,7},{7,4},{0,4},{1,5},{2,6},{3,7}};
-                            for (int[] e : edges) {
-                                if (e[1] * 2 + 1 < c.length) {
-                                    canvas.drawLine(px(c[e[0] * 2]), py(c[e[0] * 2 + 1]), px(c[e[1] * 2]), py(c[e[1] * 2 + 1]), linePaint);
-                                }
-                            }
-                        }
-                        if (p.length >= 15 && "1".equals(p[13])) drawPairs(canvas, p[14], 32);
-                        if (p.length >= 17 && "1".equals(p[15])) drawPairs(canvas, p[16], 4);
-                        String name = p.length >= 18 ? p[17] : "";
-                        String dist = p.length >= 19 ? p[18] : "";
-                        int hp = 0;
-                        int maxHp = 0;
-                        try { hp = Integer.parseInt(p[8]); maxHp = Integer.parseInt(p[9]); } catch (Throwable ignored2) { }
-                        if (maxHp > 0 && prefBool(2011, true)) {
-                            float barW = Math.max(28f, halfW * 2f);
-                            canvas.drawRect(cx - barW / 2f, top - dp(7), cx + barW / 2f, top - dp(3), linePaint);
-                            float ratio = Math.max(0f, Math.min(1f, (float) hp / (float) maxHp));
-                            android.graphics.Paint hpPaint = new android.graphics.Paint(boxPaint);
-                            hpPaint.setStyle(android.graphics.Paint.Style.FILL);
-                            hpPaint.setColor(Color.argb(Math.max(80, prefInt(2004, 220)), (int)(255*(1-ratio)), (int)(220*ratio), 90));
-                            canvas.drawRect(cx - barW / 2f, top - dp(7), cx - barW / 2f + barW * ratio, top - dp(3), hpPaint);
-                        }
-                        String label = "";
-                        if (name.length() > 0) label = name;
-                        if (prefBool(2010, true) && dist.length() > 0) label = label.length() > 0 ? (label + " [" + dist + "m]") : (dist + "m");
-                        if (label.length() > 0) canvas.drawText(label, cx - halfW, top - dp(9), textPaint);
-                    } else if ("P".equals(p[0]) && p.length >= 3) {
-                        drawPairs(canvas, p[2], 40);
-                    } else if ("B".equals(p[0]) && p.length >= 5) {
-                        canvas.drawLine(px(p[1]), py(p[2]), px(p[3]), py(p[4]), linePaint);
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-    }
     SnowView mExpandedContainer; //Menu container that draws the falling snow in the background
     TextView openButton; //Button that opens the mod zc42
     TextView zc61; //Title of the zc42
@@ -361,8 +161,6 @@ public class Menu {
     native boolean IsConnected();
 
     native void Stop();
-
-    native String GetEspData();
 
     public void connectServer() {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
@@ -560,7 +358,25 @@ closeMenu();
         sideNav.setPadding(dp(6), dp(8), dp(6), dp(8));
         sideNav.setBackgroundColor(Color.parseColor("#0A0A10"));
 
-        rebuildNavigation();
+        for (int i = 0; i < CATEGORIES.length; i++) {
+            final int categoryIndex = i;
+            TextView zc19 = new TextView(zc01);
+            zc19.setText(CATEGORIES[i]);
+            zc19.setTextSize(10f);
+            zc19.setGravity(Gravity.CENTER);
+            zc19.setPadding(dp(2), dp(11), dp(2), dp(11));
+            zc19.setAllCaps(true);
+            zc19.setTypeface(Typeface.DEFAULT_BOLD);
+            zc19.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View zc11) {
+selectCategory(categoryIndex);
+                }
+            });
+            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+            buttonParams.bottomMargin = dp(6);
+            navButtons[i] = zc19;
+            sideNav.addView(zc19, buttonParams);
+        }
 
         View navDivider = new View(zc01);
         navDivider.setBackgroundColor(Color.parseColor("#2A2A3D"));
@@ -590,15 +406,14 @@ closeMenu();
         Init(zc01, zc61, subTitle);
 
         //Our own zc61, the native code sets the default LGL one
-        applyMenuMode();
-        zc61.setText(rageMode ? "OBSIDIAN RAGE" : "OBSIDIAN LEGIT");
+        zc61.setText(MENU_TITLE);
         zc61.setTextColor(Color.WHITE);
-        subTitle.setText(Html.fromHtml(getMenuSubtitle()));
+        subTitle.setText(Html.fromHtml(MENU_SUBTITLE));
         final Handler diagHandler = new Handler();
         diagHandler.postDelayed(new Runnable() {
             public void run() {
                 try {
-                    subTitle.setText(Html.fromHtml(getMenuSubtitle() + "<br><small>" + Diag() + "</small>"));
+                    subTitle.setText(Html.fromHtml(MENU_SUBTITLE + "<br><small>" + Diag() + "</small>"));
                 } catch (Throwable ignored) {
                 }
                 diagHandler.postDelayed(this, 2000);
@@ -612,7 +427,6 @@ closeMenu();
 
     public void ShowMenu() {
 rootFrame.addView(mRootContainer);
-        startEspOverlay();
 
         final Handler handler = new Handler();
         handler.postDelayed(new Runnable() {
@@ -1015,11 +829,7 @@ for (int i = 0; i < listFT.length; i++) {
         switchR.setChecked(Preferences.loadPrefBool(zc03, zc02, swiOn), false);
         switchR.setOnCheckedChangeListener(new IceSwitch.OnCheckedChangeListener() {
             public void onCheckedChanged(IceSwitch zc11, boolean zc33) {
-                if (zc02 >= 2000) {
-                    Preferences.with(getContext).writeBoolean(zc02, zc33);
-                } else {
-                    Preferences.changeFeatureBool(zc03, zc02, zc33);
-                }
+Preferences.changeFeatureBool(zc03, zc02, zc33);
                 switch (zc02) {
                     case -1: //Save perferences
                         Preferences.with(getContext).writeBoolean(-1, zc33);
@@ -1068,11 +878,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
             public void onProgressChanged(SeekBar seekBar, int i, boolean z) {
 //if progress is greater than minimum, don't go below. Else, set progress
                 seekBar.setProgress(i < min ? min : i);
-                if (zc02 >= 2000) {
-                    Preferences.with(getContext).writeInt(zc02, i < min ? min : i);
-                } else {
-                    Preferences.changeFeatureInt(zc03, zc02, i < min ? min : i);
-                }
+                Preferences.changeFeatureInt(zc03, zc02, i < min ? min : i);
                 zc21.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + (i < min ? min : i) + "</font>"));
             }
         });
@@ -1824,56 +1630,6 @@ GradientDrawable tint = new GradientDrawable();
         return new LayerDrawable(new Drawable[]{tint, card});
     }
 
-    private void startEspOverlay() {
-        if (espOverlayStarted || mWindowManager == null) return;
-        try {
-            espFrame = new FrameLayout(getContext);
-            espView = new EspOverlayView(getContext);
-            espFrame.addView(espView, new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
-            int iparams = Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O ? 2038 : 2002;
-            espParams = new WindowManager.LayoutParams(
-                    MATCH_PARENT,
-                    MATCH_PARENT,
-                    iparams,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE |
-                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN |
-                            WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                    PixelFormat.TRANSLUCENT);
-            espParams.gravity = Gravity.TOP | Gravity.START;
-            mWindowManager.addView(espFrame, espParams);
-            espOverlayStarted = true;
-            espRunnable = new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        if (espView != null) {
-                            espView.setData(GetEspData());
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                    espHandler.postDelayed(this, 180);
-                }
-            };
-            espHandler.postDelayed(espRunnable, 180);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private void stopEspOverlay() {
-        try {
-            if (espRunnable != null) espHandler.removeCallbacks(espRunnable);
-            if (espOverlayStarted && mWindowManager != null && espFrame != null) {
-                mWindowManager.removeView(espFrame);
-            }
-        } catch (Throwable ignored) {
-        }
-        espOverlayStarted = false;
-        espRunnable = null;
-        espFrame = null;
-        espView = null;
-    }
-
     private void showLogsDialog() {
 try {
             String logs = getLogsSafe();
@@ -1905,98 +1661,8 @@ try {
         }
     }
 
-    private String getMenuSubtitle() {
-        return rageMode ? "rage • <b>full menu 2</b>" : "legit • <b>visuals only</b>";
-    }
-
-    private boolean isRageModeEnabled() {
-        try {
-            android.content.SharedPreferences sp = android.preference.PreferenceManager.getDefaultSharedPreferences(getContext);
-            return sp.getBoolean("rage_mode_menu", false);
-        } catch (Throwable ignored) {
-            try {
-                return Preferences.with(getContext).readBoolean("rage_mode_menu", false);
-            } catch (Throwable ignored2) {
-                return false;
-            }
-        }
-    }
-
-    private void applyMenuMode() {
-        rageMode = isRageModeEnabled();
-        CATEGORIES = rageMode ? RAGE_CATEGORIES : LEGIT_CATEGORIES;
-        CATEGORY_INDEXES = rageMode ? RAGE_CATEGORY_INDEXES : LEGIT_CATEGORY_INDEXES;
-        categoryViews = new LinearLayout[CATEGORIES.length];
-        if (activeCategory >= CATEGORIES.length) activeCategory = 0;
-        if (zc61 != null) {
-            zc61.setText(rageMode ? "OBSIDIAN RAGE" : "OBSIDIAN LEGIT");
-        }
-    }
-
-    private void rebuildNavigation() {
-        if (sideNav == null) return;
-        sideNav.removeAllViews();
-        navButtons = new TextView[CATEGORIES.length];
-        for (int i = 0; i < CATEGORIES.length; i++) {
-            final int categoryIndex = i;
-            TextView zc19 = new TextView(getContext);
-            zc19.setText(CATEGORIES[i]);
-            zc19.setTextSize(10f);
-            zc19.setGravity(Gravity.CENTER);
-            zc19.setPadding(dp(2), dp(11), dp(2), dp(11));
-            zc19.setAllCaps(true);
-            zc19.setTypeface(Typeface.DEFAULT_BOLD);
-            zc19.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View zc11) {
-selectCategory(categoryIndex);
-                }
-            });
-            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-            buttonParams.bottomMargin = dp(6);
-            navButtons[i] = zc19;
-            sideNav.addView(zc19, buttonParams);
-        }
-        updateNavButtons();
-    }
-
-    private void addLegitVisualControls(LinearLayout zc20, int categoryIndex) {
-        switch (categoryIndex) {
-            case 0:
-                Category(zc20, "Obsidian Visual Style");
-                SeekBar(zc20, 2001, "ESP line width", 1, 8);
-                SeekBar(zc20, 2002, "ESP box width", 1, 8);
-                SeekBar(zc20, 2003, "ESP text size", 9, 20);
-                SeekBar(zc20, 2004, "ESP alpha", 40, 255);
-                Switch(zc20, 2005, "ESP glow", true);
-                Switch(zc20, 2006, "Rainbow ESP color", false);
-                break;
-            case 1:
-                Category(zc20, "ESP Details");
-                Switch(zc20, 2010, "Show distance text", true);
-                Switch(zc20, 2011, "Show health bar", true);
-                Switch(zc20, 2012, "Show skeleton joints", true);
-                SeekBar(zc20, 2013, "Skeleton width", 1, 6);
-                SeekBar(zc20, 2014, "Tracer fade", 20, 100);
-                break;
-            case 3:
-                Category(zc20, "HUD Visuals");
-                Switch(zc20, 2020, "Obsidian watermark", true);
-                Switch(zc20, 2021, "FPS counter", true);
-                Switch(zc20, 2022, "Crosshair", false);
-                SeekBar(zc20, 2023, "Crosshair size", 6, 30);
-                SeekBar(zc20, 2024, "Crosshair gap", 2, 20);
-                break;
-            case 4:
-                Category(zc20, "Legit Notes");
-                TextView(zc20, "Obsidian Legit mode keeps only visual/customization features. Enable <b>Kuboom Rage Menu</b> in launcher settings for full Rage Menu 2.");
-                break;
-        }
-    }
-
     private void buildCategoryViews() {
 if (allFeatures == null) return;
-        applyMenuMode();
-        rebuildNavigation();
         for (int c = 0; c < CATEGORIES.length; c++) {
             int[] indexes = CATEGORY_INDEXES[c];
             String[] grouped = new String[indexes.length];
@@ -2011,9 +1677,6 @@ if (allFeatures == null) return;
             LinearLayout zc22 = new LinearLayout(getContext);
             zc22.setOrientation(LinearLayout.VERTICAL);
             featureList(Arrays.copyOf(grouped, zc13), zc22);
-            if (!rageMode) {
-                addLegitVisualControls(zc22, c);
-            }
             categoryViews[c] = zc22;
         }
     }
@@ -2200,7 +1863,6 @@ if (rootFrame != null) {
     }
 
     public void onDestroy() {
-stopEspOverlay();
 if (rootFrame != null) {
             mWindowManager.removeView(rootFrame);
         }
