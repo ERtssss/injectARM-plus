@@ -384,6 +384,10 @@ size_t Il2CppGetStaticFieldOffset(const char *image, const char *namespaze, cons
         __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Can't find field %s in class %s!", clazz, name);
         return -1;
     }
+    if (field->parent == nullptr || field->parent->static_fields == nullptr) {
+        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Static fields not ready for %s::%s", showCStr(clazz), showCStr(name));
+        return -1;
+    }
     return (unsigned long)((uint64_t)field->parent->static_fields + field->offset);
 }
 

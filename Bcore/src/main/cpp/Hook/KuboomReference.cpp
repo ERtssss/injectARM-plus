@@ -465,17 +465,21 @@ int intState(int feature) {
     return feature > 0 && feature < FEAT_COUNT ? gStateInt[feature].load() : 0;
 }
 
+bool validOffset(size_t offset) {
+    return offset != 0 && offset < 0x4000;
+}
+
+bool validStaticAddress(size_t address) {
+    return address > 0x10000 && address != static_cast<size_t>(-1);
+}
+
 bool sane(void *ptr) {
     uintptr_t value = reinterpret_cast<uintptr_t>(ptr);
     return value > 0x10000 && (value & 7) == 0;
 }
 
 bool alive(void *object) {
-    if (!sane(object)) {
-        return false;
-    }
-    void *cached = *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(object) + 0x10);
-    return sane(cached);
+    return sane(object);
 }
 
 double nowSec() {
@@ -537,7 +541,7 @@ size_t fieldOffsetAny(const char *image, const char *name, const char *field, si
 
 void *staticFieldObject(const char *image, const char *ns, const char *cls, const char *name) {
     size_t address = Il2CppGetStaticFieldOffset(image, ns, cls, name);
-    if (address == static_cast<size_t>(-1) || address == 0) {
+    if (!validStaticAddress(address)) {
         return nullptr;
     }
     void *value = *reinterpret_cast<void **>(address);
@@ -593,14 +597,19 @@ void *getBCS() {
 
 void *getLocalPlayer() {
     void *bcs = getBCS();
-    return bcs != nullptr && offBCSPlayer != 0 ? *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(bcs) + offBCSPlayer) : nullptr;
+    if (!alive(bcs) || !validOffset(offBCSPlayer)) {
+        return nullptr;
+    }
+    void *value = *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(bcs) + offBCSPlayer);
+    return sane(value) ? value : nullptr;
 }
 
 void *callGetPlayerConfig() {
     if (!mBCSPlayer.valid()) {
         return nullptr;
     }
-    void *value = callAs<void *>(mBCSPlayer.ptr, mBCSPlayer.info);
+    using GetConfigFn = void *(*)(const MethodInfo *);
+    void *value = originalAs<GetConfigFn>(mBCSPlayer.ptr)(mBCSPlayer.info);
     return sane(value) ? value : nullptr;
 }
 
@@ -748,25 +757,25 @@ ObscuredFloatVal makeObscuredFloat(float value) {
 }
 
 void setObscuredFloat(void *object, size_t offset, float value) {
-    if (object != nullptr && offset != 0) {
+    if (sane(object) && validOffset(offset)) {
         *reinterpret_cast<ObscuredFloatVal *>(reinterpret_cast<uintptr_t>(object) + offset) = makeObscuredFloat(value);
     }
 }
 
 void setFloat(void *object, size_t offset, float value) {
-    if (object != nullptr && offset != 0) {
+    if (sane(object) && validOffset(offset)) {
         *reinterpret_cast<float *>(reinterpret_cast<uintptr_t>(object) + offset) = value;
     }
 }
 
 void setBool(void *object, size_t offset, bool value) {
-    if (object != nullptr && offset != 0) {
+    if (sane(object) && validOffset(offset)) {
         *reinterpret_cast<bool *>(reinterpret_cast<uintptr_t>(object) + offset) = value;
     }
 }
 
 void setInt(void *object, size_t offset, int value) {
-    if (object != nullptr && offset != 0) {
+    if (sane(object) && validOffset(offset)) {
         *reinterpret_cast<int *>(reinterpret_cast<uintptr_t>(object) + offset) = value;
     }
 }
@@ -1079,10 +1088,10 @@ void applyTick() {
     }
     gLastTick.store(time);
     applyPlayerConfig();
-    if (offConsoleShow != 0) {
+    if (validStaticAddress(offConsoleShow)) {
         *reinterpret_cast<bool *>(offConsoleShow) = enabled(FEAT_DEV_CONSOLE);
     }
-    if (offFPSFov != 0 && floatState(FEAT_FOV_VAL) > 0.0f) {
+    if (validOffset(offFPSFov) && floatState(FEAT_FOV_VAL) > 0.0f) {
         void *camera = getCamera();
         setFloat(camera, offFPSFov, floatState(FEAT_FOV_VAL));
     }
@@ -1151,7 +1160,10 @@ void handleActions() {
         }
     }
     void *bcs = getBCS();
-    void *networkObject = bcs != nullptr && offBCSNetwork != 0 ? *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(bcs) + offBCSNetwork) : nullptr;
+    void *networkObject = nullptr;
+    if (alive(bcs) && validOffset(offBCSNetwork)) {
+        networkObject = *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(bcs) + offBCSNetwork);
+    }
     if (!alive(networkObject)) {
         return;
     }
@@ -1745,13 +1757,13 @@ void hk_EnemyRespawn(void *self, const MethodInfo *method) {
 }
 
 void hk_LabAddSecret(void *self, int32_t amount, const MethodInfo *method) {
-    if (enabled(FEAT_LAB_SAFE_LIMIT)) {
-        void *config = self != nullptr && offLabConfig != 0 ? *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(self) + offLabConfig) : nullptr;
+    if (enabled(FEAT_LAB_SAFE_LIMIT) && sane(self)) {
+        void *config = validOffset(offLabConfig) ? *reinterpret_cast<void **>(reinterpret_cast<uintptr_t>(self) + offLabConfig) : nullptr;
         if (sane(config)) {
             const MethodInfo *info = Il2CppGetMethodInfo(kGameImage, "", "LaboratoryConfigObj", "GetMaxSecretFromDay", 0);
             void *getter = Il2CppGetMethodOffset(kGameImage, "", "LaboratoryConfigObj", "GetMaxSecretFromDay", 0);
             int maxSecret = getter != nullptr && info != nullptr ? reinterpret_cast<int (*)(void *, const MethodInfo *)>(getter)(config, info) : 0;
-            if (offLabSecret != 0) {
+            if (validOffset(offLabSecret)) {
                 int current = *reinterpret_cast<int *>(reinterpret_cast<uintptr_t>(self) + offLabSecret);
                 amount = maxSecret > current ? maxSecret - current : 0;
             }
@@ -2068,6 +2080,9 @@ void resolveAndInstall() {
         offLabConfig = fieldOffset(kGameImage, "", "Laboratory", "config");
         offLabSecret = fieldOffset(kGameImage, "", "Laboratory", "_tempSecret");
         offConsoleShow = Il2CppGetStaticFieldOffset(kGameImage, "", "GUIConsole", "show");
+        if (offConsoleShow == static_cast<size_t>(-1) || offConsoleShow < 0x10000) {
+            offConsoleShow = 0;
+        }
         offBulletDist = fieldOffset(kGameImage, "", "BulletScript", "dist");
         offBulletFatal = fieldOffset(kGameImage, "", "BulletScript", "fatalDist");
         offBulletFalloff = fieldOffset(kGameImage, "", "BulletScript", "falloffEnd");
