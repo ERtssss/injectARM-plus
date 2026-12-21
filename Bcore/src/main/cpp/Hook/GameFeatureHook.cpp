@@ -5,6 +5,7 @@
 #include "../SDK/Unity/Il2Cpp.h"
 #include "../Utils/FbLog.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -1924,7 +1925,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
                     float ay = static_cast<float>(height) * 0.5f + dy * static_cast<float>(height) * 0.42f;
                     float px = -dy * 8.0f;
                     float py = dx * 8.0f;
-                    glColor(color, miGlColor);
+                    glColor(lineColor, miGlColor);
                     glBegin(1, miGlBegin);
                     glVertex3(ax + dx * 12.0f, ay + dy * 12.0f, 0.0f, miGlVertex3);
                     glVertex3(ax + px, ay + py, 0.0f, miGlVertex3);
@@ -2053,7 +2054,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
         if (!entry.visible) {
             continue;
         }
-        FeatureColor textColor = baseColor;
+        FeatureColor textColor = textColorBase;
         float textHalf = (entry.head.y - entry.feet.y) * 0.18f;
         if (textHalf < 4.0f) textHalf = 4.0f;
         if (textHalf > 60.0f) textHalf = 60.0f;
