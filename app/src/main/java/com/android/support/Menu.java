@@ -175,7 +175,7 @@ public class Menu {
             hudPaint.setTypeface(Typeface.MONOSPACE);
             crosshairPaint.setColor(Color.parseColor("#D9FFFFFF"));
             crosshairPaint.setStyle(android.graphics.Paint.Style.STROKE);
-            crosshairPaint.setStrokeWidth(dp(2));
+            crosshairPaint.setStrokeWidth(dp(1.5f));
             crosshairPaint.setAntiAlias(true);
         }
         void setData(String data) {
@@ -240,7 +240,7 @@ public class Menu {
                 float x = px(values[i]);
                 float y = py(values[i + 1]);
                 if (i >= 2) canvas.drawLine(px(values[i - 2]), py(values[i - 1]), x, y, linePaint);
-                if (prefBool(2012, true)) canvas.drawCircle(x, y, dp(2), linePaint);
+                if (prefBool(2012, true)) canvas.drawCircle(x, y, dp(1.2f), linePaint);
             }
         }
         void drawHud(android.graphics.Canvas canvas) {
@@ -264,7 +264,7 @@ public class Menu {
                 float size = dp(prefInt(2023, 10));
                 float gap = dp(prefInt(2024, 4));
                 crosshairPaint.setColor(espColor());
-                crosshairPaint.setStrokeWidth(dp(2));
+                crosshairPaint.setStrokeWidth(dp(1.5f));
                 canvas.drawLine(cx - size, cy, cx - gap, cy, crosshairPaint);
                 canvas.drawLine(cx + gap, cy, cx + size, cy, crosshairPaint);
                 canvas.drawLine(cx, cy - size, cx, cy - gap, crosshairPaint);
