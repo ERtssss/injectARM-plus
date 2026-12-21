@@ -44,52 +44,55 @@ enum FeatureId {
     FeatureFlyHack = 15,
     FeatureClimbJumping = 16,
     FeatureFlySpeed = 17,
-    FeatureSpinBot = 18,
-    FeatureSpinSpeed = 19,
-    FeatureGiantEnemy = 20,
-    FeatureGiantSize = 21,
-    FeatureAntiCheatBypass = 22,
-    FeatureUnlockedSkins = 23,
-    FeatureTeleKill = 24,
-    FeatureUnderground = 25,
-    FeatureAutoFireAim = 26,
-    FeatureKillfeedSpoofer = 27,
-    FeatureTeleportPlayer = 28,
-    FeatureEspDistance = 29,
-    FeatureAimDistance = 30,
-    FeatureAutoFireDelay = 31,
-    FeatureJumpMultiplier = 32,
-    FeatureUndergroundDepth = 33,
-    FeatureAimBone = 34,
-    FeatureEspLine = 35,
-    FeatureEspBox = 36,
-    FeatureSilentAim360 = 37,
-    FeatureSilentAimScreen = 38,
-    FeatureSilentAimLos = 39,
-    FeatureAimFov = 40,
-    FeatureScreenRadius = 41,
-    FeatureEspName = 42,
-    FeatureEspHealth = 43,
-    FeatureEspWeapon = 44,
-    FeatureEspSkeleton = 45,
-    FeatureEspDistanceText = 46,
-    FeatureEspRadar = 47,
-    FeatureRadarRange = 48,
-    FeatureChams = 49,
-    FeatureBlackSky = 50,
-    FeatureDeviceSpoof = 51,
-    FeatureEspArrows = 52,
-    FeatureEspOutline = 53,
-    FeatureLineOrigin = 54,
-    FeatureEspTeammates = 55,
-    FeatureAimFovCircle = 56,
-    FeatureAimSmoothing = 57,
-    FeatureCrosshair = 58,
-    FeatureFpsCounter = 59,
-    FeatureWatermark = 60,
-    FeatureFovChanger = 61,
-    FeatureEspColor = 62,
-    FeatureCount = 63,
+    FeatureAntiCheatBypass = 18,
+    FeatureUnlockedSkins = 19,
+    FeatureUnderground = 20,
+    FeatureAutoFireAim = 21,
+    FeatureEspDistance = 22,
+    FeatureAimDistance = 23,
+    FeatureAutoFireDelay = 24,
+    FeatureJumpMultiplier = 25,
+    FeatureUndergroundDepth = 26,
+    FeatureAimBone = 27,
+    FeatureEspLine = 28,
+    FeatureEspBox = 29,
+    FeatureSilentAim360 = 30,
+    FeatureSilentAimScreen = 31,
+    FeatureSilentAimLos = 32,
+    FeatureAimFov = 33,
+    FeatureScreenRadius = 34,
+    FeatureEspName = 35,
+    FeatureEspHealth = 36,
+    FeatureEspWeapon = 37,
+    FeatureEspSkeleton = 38,
+    FeatureEspDistanceText = 39,
+    FeatureEspRadar = 40,
+    FeatureRadarRange = 41,
+    FeatureChams = 42,
+    FeatureDeviceSpoof = 43,
+    FeatureEspArrows = 44,
+    FeatureEspOutline = 45,
+    FeatureLineOrigin = 46,
+    FeatureEspTeammates = 47,
+    FeatureAimFovCircle = 48,
+    FeatureAimSmoothing = 49,
+    FeatureCrosshair = 50,
+    FeatureFpsCounter = 51,
+    FeatureWatermark = 52,
+    FeatureFovChanger = 53,
+    FeatureEspBoxColor = 54,
+    FeatureEspLineColor = 55,
+    FeatureEspTextColor = 56,
+    FeatureEspSkeletonColor = 57,
+    FeatureEspThickness = 58,
+    FeatureChamsWalls = 59,
+    FeatureChamsRainbow = 60,
+    FeatureChamsAlpha = 61,
+    FeatureChamsColor = 62,
+    FeatureChamsTeammates = 63,
+    FeatureRainbowEsp = 64,
+    FeatureRainbowSpeed = 65,
+    FeatureCount = 66,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -148,21 +151,21 @@ std::atomic<bool> gAlwaysSilenced(false);
 std::atomic<bool> gAutoRespawn(false);
 std::atomic<bool> gFlyHack(false);
 std::atomic<bool> gClimbJumping(false);
-std::atomic<bool> gSpinBot(false);
-std::atomic<bool> gGiantEnemy(false);
+std::atomic<bool> gSpinBot(false); /*unused*/
+std::atomic<bool> gGiantEnemy(false); /*unused*/
 std::atomic<bool> gAntiCheatBypass(false);
 std::atomic<bool> gUnlockedSkins(false);
-std::atomic<bool> gTeleKill(false);
+std::atomic<bool> gTeleKill(false); /*unused*/
 std::atomic<bool> gUnderground(false);
 std::atomic<bool> gAutoFireAim(false);
-std::atomic<bool> gKillfeedSpoofer(false);
-std::atomic<bool> gTeleportPlayer(false);
+std::atomic<bool> gKillfeedSpoofer(false); /*unused*/
+std::atomic<bool> gTeleportPlayer(false); /*unused*/
 std::atomic<float> gSpeedMultiplier(1.0f);
 std::atomic<float> gDamageMultiplier(1.0f);
 std::atomic<float> gWeaponDamageMultiplier(1.0f);
 std::atomic<float> gFlySpeed(0.0f);
-std::atomic<float> gSpinSpeed(5.0f);
-std::atomic<float> gGiantSize(2.0f);
+std::atomic<float> gSpinSpeed(5.0f); /*unused*/
+std::atomic<float> gGiantSize(2.0f); /*unused*/
 std::atomic<float> gEspDistance(500.0f);
 std::atomic<float> gAimDistance(500.0f);
 std::atomic<float> gAutoFireDelay(0.1f);
@@ -184,7 +187,7 @@ std::atomic<bool> gEspDistanceText(true);
 std::atomic<bool> gEspRadar(false);
 std::atomic<float> gRadarRange(100.0f);
 std::atomic<bool> gChams(false);
-std::atomic<bool> gBlackSky(false);
+std::atomic<bool> gBlackSky(false); /*unused*/
 std::atomic<bool> gDeviceSpoof(false);
 std::atomic<bool> gEspArrows(false);
 std::atomic<bool> gEspOutline(false);
@@ -200,6 +203,18 @@ std::atomic<int> gFovChanger(0);
 std::atomic<float> gEspColorR(0.0f);
 std::atomic<float> gEspColorG(1.0f);
 std::atomic<float> gEspColorB(1.0f);
+std::atomic<float> gEspBoxColorR(0.0f); std::atomic<float> gEspBoxColorG(1.0f); std::atomic<float> gEspBoxColorB(1.0f);
+std::atomic<float> gEspLineColorR(0.0f); std::atomic<float> gEspLineColorG(1.0f); std::atomic<float> gEspLineColorB(1.0f);
+std::atomic<float> gEspTextColorR(1.0f); std::atomic<float> gEspTextColorG(1.0f); std::atomic<float> gEspTextColorB(1.0f);
+std::atomic<float> gEspSkeletonColorR(1.0f); std::atomic<float> gEspSkeletonColorG(0.6f); std::atomic<float> gEspSkeletonColorB(0.0f);
+std::atomic<int> gEspThickness(1);
+std::atomic<bool> gChamsWalls(true);
+std::atomic<bool> gChamsRainbow(false);
+std::atomic<int> gChamsAlpha(100);
+std::atomic<float> gChamsColorR(0.0f); std::atomic<float> gChamsColorG(1.0f); std::atomic<float> gChamsColorB(1.0f);
+std::atomic<bool> gChamsTeammates(false);
+std::atomic<bool> gRainbowEsp(false);
+std::atomic<int> gRainbowSpeed(3);
 
 struct Vec3 {
     float x;
@@ -1335,7 +1350,7 @@ void *createHologramMaterial(FeatureColor color) {
     setMaterialInt(material, "_DstBlend", 10);
     setMaterialInt(material, "_ZWrite", 0);
     setMaterialInt(material, "_Cull", 0);
-    setMaterialInt(material, "_ZTest", 8);
+    setMaterialInt(material, "_ZTest", gChamsWalls.load() ? 8 : 4);
     return material;
 }
 
@@ -1384,31 +1399,48 @@ void applyMaterialChams() {
     if (fieldSkinOffset == static_cast<size_t>(-1) && fieldHeadOffset == static_cast<size_t>(-1)) {
         return;
     }
-    FeatureColor color{gEspColorR.load(), gEspColorG.load(), gEspColorB.load(), 1.0f};
-    if (gHologramMaterial == nullptr || color.r != gHologramColor.r || color.g != gHologramColor.g ||
-        color.b != gHologramColor.b || color.a != gHologramColor.a) {
-        void *material = createHologramMaterial(color);
-        if (material != nullptr) {
-            gHologramMaterial = material;
-            gHologramColor = color;
+        auto makeChamsMat = [&](float r, float g, float b, float a, void *&mat, FeatureColor &cached) {
+        FeatureColor color{r, g, b, a};
+        if (mat == nullptr || color.r != cached.r || color.g != cached.g || color.b != cached.b || color.a != cached.a) {
+            void *created = createHologramMaterial(color);
+            if (created != nullptr) { mat = created; cached = color; }
         }
+        return mat;
+    };
+    float alpha = static_cast<float>(gChamsAlpha.load()) / 100.0f;
+    float cr = gChamsColorR.load(), cg = gChamsColorG.load(), cb = gChamsColorB.load();
+    if (gChamsRainbow.load()) {
+        float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() % 2000) / 2000.0f;
+        float h = t * 6.0f; int i = (int)h; float f = h - i;
+        float q = 1.0f - f;
+        switch (i % 6) { case 0: cr=1;cg=f;cb=0; break; case 1: cr=q;cg=1;cb=0; break; case 2: cr=0;cg=1;cb=f; break; case 3: cr=0;cg=q;cb=1; break; case 4: cr=f;cg=0;cb=1; break; default: cr=1;cg=0;cb=q; break; }
     }
-    if (gHologramMaterial == nullptr) {
-        return;
+    void *material = gHologramMaterial;
+    if (gChamsWalls.load()) {
+        material = makeChamsMat(cr, cg, cb, alpha, gHologramMaterial, gHologramColor);
+        if (material == nullptr) return;
+    }
+    void *visibleMaterial = material;
+    if (!gChamsWalls.load()) {
+        static void *visibleMat = nullptr;
+        static FeatureColor visibleColor{0.0f, 0.0f, 0.0f, 0.0f};
+        visibleMaterial = makeChamsMat(cr, cg, cb, alpha, visibleMat, visibleColor);
+        if (visibleMaterial != nullptr) {
+            setMaterialInt(visibleMaterial, "_ZTest", 4);
+        } else {
+            visibleMaterial = material;
+        }
     }
     int applied = 0;
     for (void *player : gPlayerList) {
-        if (!isEnemy(player)) {
-            continue;
-        }
-        if (isPawnDead(player)) {
-            continue;
-        }
-        applyHologramToPlayer(player, gHologramMaterial);
+        if (player == nullptr || player == gLocalPlayer) continue;
+        if (isPawnDead(player)) continue;
+        if (!gChamsTeammates.load() && !isEnemy(player)) continue;
+        applyHologramToPlayer(player, visibleMaterial);
         ++applied;
     }
     for (void *entity : gEnemyEntities) {
-        applyHologramToPlayer(entity, gHologramMaterial);
+        applyHologramToPlayer(entity, visibleMaterial);
         ++applied;
     }
     static std::atomic<int> applyLog{0};
@@ -1446,7 +1478,7 @@ Quat makeSpinQuat(float degrees) {
 }
 
 void applySpinAndGiant(void *entity, void *psOverride) {
-    if (!gSpinBot.load() && !gGiantEnemy.load()) {
+    if (true) {
         return;
     }
     if (entity == nullptr) {
@@ -1465,14 +1497,14 @@ void applySpinAndGiant(void *entity, void *psOverride) {
     if (transform == nullptr) {
         return;
     }
-    if (gSpinBot.load() && setTransformRotation != nullptr && miSetTransformRotation != nullptr) {
+    if (false && setTransformRotation != nullptr && miSetTransformRotation != nullptr) {
         gSpinAngle += gSpinSpeed.load() * 0.016f;
         if (gSpinAngle >= 360.0f) {
             gSpinAngle -= 360.0f;
         }
         setTransformRotation(transform, makeSpinQuat(gSpinAngle), miSetTransformRotation);
     }
-    if (gGiantEnemy.load() && getLocalScale != nullptr && setLocalScale != nullptr &&
+    if (false && getLocalScale != nullptr && setLocalScale != nullptr &&
         miGetLocalScale != nullptr && miSetLocalScale != nullptr) {
         Vec3 scale = getLocalScale(transform, miGetLocalScale);
         float size = gGiantSize.load();
@@ -1619,7 +1651,7 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
 }
 
 Il2CppString *getPlayerName(void *instance, const MethodInfo *method) {
-    if (gKillfeedSpoofer.load()) {
+    if (false) {
         return Il2CppString::Create("Player");
     }
     return oldGetPlayerName != nullptr ? oldGetPlayerName(instance, method) : nullptr;
@@ -1696,17 +1728,6 @@ void localUpdate(void *instance, const MethodInfo *method) {
             : nullptr;
     registerPlayer(instance);
     applyMaterialChams();
-    if (gBlackSky.load() && getMainCamera != nullptr && miGetMainCamera != nullptr) {
-        void *camera = getMainCamera(miGetMainCamera);
-        if (camera != nullptr) {
-            if (setCameraClearFlags != nullptr && miSetCameraClearFlags != nullptr) {
-                setCameraClearFlags(camera, 2, miSetCameraClearFlags);
-            }
-            if (setCameraBackgroundColor != nullptr && miSetCameraBackgroundColor != nullptr) {
-                setCameraBackgroundColor(camera, FeatureColor{0.0f, 0.0f, 0.0f, 1.0f}, miSetCameraBackgroundColor);
-            }
-        }
-    }
     if (gNoFallDamage.load()) {
         *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xB8) = 0.0f;
         *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xBC) = 0.0f;
@@ -1717,39 +1738,21 @@ void localUpdate(void *instance, const MethodInfo *method) {
     if (gAutoRespawn.load() && isPawnDead(instance) && fieldNextRespawnOffset != static_cast<size_t>(-1)) {
         *reinterpret_cast<float *>(static_cast<char *>(instance) + fieldNextRespawnOffset) = 0.0f;
     }
-    if (gTeleKill.load() || gAutoFireAim.load() || gTeleportPlayer.load()) {
+    if (gAutoFireAim.load()) {
         void *target = findClosestEnemy(instance);
         if (target != nullptr) {
-            bool autoFireInRange = true;
-            if (gAutoFireAim.load() && !gTeleKill.load()) {
-                Vec3 local = entityPosition(instance);
-                Vec3 enemy = entityPosition(target);
-                float dx = enemy.x - local.x;
-                float dy = enemy.y - local.y;
-                float dz = enemy.z - local.z;
-                autoFireInRange = dx * dx + dy * dy + dz * dz <= gAimDistance.load() * gAimDistance.load();
-            }
-            if (gTeleKill.load() || gTeleportPlayer.load()) {
-                void *transform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(instance, miGetComponentTransform) : nullptr;
-                void *targetTransform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(target, miGetComponentTransform) : nullptr;
-                if (transform != nullptr && targetTransform != nullptr && setTransformPosition != nullptr &&
-                    miSetTransformPosition != nullptr && miGetTransformPosition != nullptr) {
-                    Vec3 destination = getTransformPosition(targetTransform, miGetTransformPosition);
-                    destination.y += 1.0f;
-                    setTransformPosition(transform, destination, miSetTransformPosition);
-                }
-            }
-            bool shouldShoot = gTeleKill.load();
-            if (gAutoFireAim.load() && autoFireInRange) {
+            Vec3 local = entityPosition(instance);
+            Vec3 enemy = entityPosition(target);
+            float dx = enemy.x - local.x;
+            float dy = enemy.y - local.y;
+            float dz = enemy.z - local.z;
+            if (dx * dx + dy * dy + dz * dz <= gAimDistance.load() * gAimDistance.load()) {
                 auto now = std::chrono::steady_clock::now();
                 float elapsed = std::chrono::duration_cast<std::chrono::duration<float>>(now - gLastAutoFire).count();
                 if (elapsed >= gAutoFireDelay.load()) {
-                    shouldShoot = true;
+                    shootAt(instance, target);
                     gLastAutoFire = now;
                 }
-            }
-            if (shouldShoot && (!gTeleportPlayer.load() || gTeleKill.load())) {
-                shootAt(instance, target);
             }
         }
     }
@@ -1880,17 +1883,28 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
 
     glPushMatrix(miGlPushMatrix);
     glLoadPixelMatrix(0.0f, static_cast<float>(width), 0.0f, static_cast<float>(height), miGlLoadPixelMatrix);
-    FeatureColor baseColor{gEspColorR.load(), gEspColorG.load(), gEspColorB.load(), 1.0f};
+    auto rainbow = [&]() {
+        float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() % (2000 / (gRainbowSpeed.load() > 0 ? gRainbowSpeed.load() : 1))) / (2000.0f / (gRainbowSpeed.load() > 0 ? gRainbowSpeed.load() : 1));
+        float h=t*6.0f; int i=(int)h; float f=h-i,q=1.0f-f; FeatureColor c{1,0,0,1};
+        switch(i%6){case 0:c={1,f,0,1};break;case 1:c={q,1,0,1};break;case 2:c={0,1,f,1};break;case 3:c={0,q,1,1};break;case 4:c={f,0,1,1};break;default:c={1,0,q,1};break;} return c;
+    };
+    FeatureColor boxColor{gEspBoxColorR.load(), gEspBoxColorG.load(), gEspBoxColorB.load(), 1.0f};
+    FeatureColor lineColor{gEspLineColorR.load(), gEspLineColorG.load(), gEspLineColorB.load(), 1.0f};
+    FeatureColor textColorBase{gEspTextColorR.load(), gEspTextColorG.load(), gEspTextColorB.load(), 1.0f};
+    FeatureColor skelColor{gEspSkeletonColorR.load(), gEspSkeletonColorG.load(), gEspSkeletonColorB.load(), 1.0f};
+    if (gRainbowEsp.load()) { boxColor = rainbow(); lineColor = boxColor; skelColor = boxColor; textColorBase = boxColor; }
+    float thick = static_cast<float>(gEspThickness.load() > 0 ? gEspThickness.load() : 1);
     float originX = 0.0f;
     float originY = 0.0f;
     lineOriginPoint(gLineOrigin.load(), width, height, originX, originY);
     for (const EspEntry &entry : entries) {
-        FeatureColor color = baseColor;
         if (gEspLine.load()) {
-            glColor(color, miGlColor);
+            glColor(lineColor, miGlColor);
             glBegin(1, miGlBegin);
-            glVertex3(originX, originY, 0.0f, miGlVertex3);
-            glVertex3(entry.head.x, entry.head.y, 0.0f, miGlVertex3);
+            for (float t = -thick * 0.5f; t <= thick * 0.5f; t += 1.0f) {
+                glVertex3(originX + t, originY, 0.0f, miGlVertex3);
+                glVertex3(entry.head.x + t, entry.head.y, 0.0f, miGlVertex3);
+            }
             glEnd(miGlEnd);
         }
         if (!entry.visible) {
@@ -1931,27 +1945,26 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
         }
         float left = entry.feet.x - halfWidth;
         float right = entry.feet.x + halfWidth;
-        glColor(color, miGlColor);
         glBegin(1, miGlBegin);
         if (gEspBox.load()) {
-            glVertex3(left, entry.feet.y, 0.0f, miGlVertex3);
-            glVertex3(left, entry.head.y, 0.0f, miGlVertex3);
-            glVertex3(right, entry.feet.y, 0.0f, miGlVertex3);
-            glVertex3(right, entry.head.y, 0.0f, miGlVertex3);
-            glVertex3(left, entry.head.y, 0.0f, miGlVertex3);
-            glVertex3(right, entry.head.y, 0.0f, miGlVertex3);
-            glVertex3(left, entry.feet.y, 0.0f, miGlVertex3);
-            glVertex3(right, entry.feet.y, 0.0f, miGlVertex3);
-        }
-        if (gEspOutline.load()) {
-            glVertex3(left - 2.0f, entry.feet.y - 2.0f, 0.0f, miGlVertex3);
-            glVertex3(left - 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
-            glVertex3(right + 2.0f, entry.feet.y - 2.0f, 0.0f, miGlVertex3);
-            glVertex3(right + 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
-            glVertex3(left - 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
-            glVertex3(right + 2.0f, entry.head.y + 2.0f, 0.0f, miGlVertex3);
+            if (gEspOutline.load()) {
+                glColor(FeatureColor{0.0f, 0.0f, 0.0f, 0.9f}, miGlColor);
+                float o = 1.5f;
+                glVertex3(left - o, entry.feet.y - o, 0.0f, miGlVertex3); glVertex3(left - o, entry.head.y + o, 0.0f, miGlVertex3);
+                glVertex3(right + o, entry.feet.y - o, 0.0f, miGlVertex3); glVertex3(right + o, entry.head.y + o, 0.0f, miGlVertex3);
+                glVertex3(left - o, entry.head.y + o, 0.0f, miGlVertex3); glVertex3(right + o, entry.head.y + o, 0.0f, miGlVertex3);
+                glVertex3(left - o, entry.feet.y - o, 0.0f, miGlVertex3); glVertex3(right + o, entry.feet.y - o, 0.0f, miGlVertex3);
+            }
+            glColor(boxColor, miGlColor);
+            for (float t = 0.0f; t < thick; t += 1.0f) {
+                glVertex3(left + t, entry.feet.y + t, 0.0f, miGlVertex3); glVertex3(left + t, entry.head.y - t, 0.0f, miGlVertex3);
+                glVertex3(right - t, entry.feet.y + t, 0.0f, miGlVertex3); glVertex3(right - t, entry.head.y - t, 0.0f, miGlVertex3);
+                glVertex3(left + t, entry.head.y - t, 0.0f, miGlVertex3); glVertex3(right - t, entry.head.y - t, 0.0f, miGlVertex3);
+                glVertex3(left + t, entry.feet.y + t, 0.0f, miGlVertex3); glVertex3(right - t, entry.feet.y + t, 0.0f, miGlVertex3);
+            }
         }
         if (gEspSkeleton.load() && boxHeight > 8.0f) {
+            glColor(skelColor, miGlColor);
             float chestY = entry.feet.y + boxHeight * 0.66f;
             float pelvisY = entry.feet.y + boxHeight * 0.45f;
             float shoulder = halfWidth * 0.8f;
@@ -2145,7 +2158,7 @@ void weaponUpdate(void *instance, const MethodInfo *method) {
         memset(weapon + 0x39C, 0, 24);
         memset(weapon + 0x3A8, 0, 24);
     }
-    if (gRapidFire.load() || gTeleKill.load()) {
+    if (gRapidFire.load()) {
         *reinterpret_cast<float *>(weapon + 0x320) = 0.1f;
         *reinterpret_cast<float *>(weapon + 0x324) = 0.1f;
     }
@@ -2489,6 +2502,12 @@ void installGameHooks(JavaVM *vm) {
 }
 
 void applyFeatureChange(int feature, bool enabled, int value) {
+    auto setColor = [](std::atomic<float> &r, std::atomic<float> &g, std::atomic<float> &b, int packedValue) {
+        int packed = packedValue & 0xFFFFFF;
+        r.store(static_cast<float>((packed >> 16) & 0xFF) / 255.0f);
+        g.store(static_cast<float>((packed >> 8) & 0xFF) / 255.0f);
+        b.store(static_cast<float>(packed & 0xFF) / 255.0f);
+    };
     if (feature < 0 || feature >= FeatureCount) {
         return;
     }
@@ -2565,20 +2584,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gFlySpeed.store(value / 10.0f);
             if (value > 0) requestHooks(kHookMove);
             break;
-        case FeatureSpinBot:
-            gSpinBot.store(enabled);
-            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot);
-            break;
-        case FeatureSpinSpeed:
-            gSpinSpeed.store(value > 0 ? value / 10.0f : 5.0f);
-            break;
-        case FeatureGiantEnemy:
-            gGiantEnemy.store(enabled);
-            if (enabled) requestHooks(kHookPlayerLate | kHookEnemyLate | kHookBot);
-            break;
-        case FeatureGiantSize:
-            gGiantSize.store(value > 0 ? value / 10.0f : 2.0f);
-            break;
+
         case FeatureAntiCheatBypass:
             gAntiCheatBypass.store(enabled);
             if (enabled) requestHooks(kHookAntiCheat);
@@ -2587,10 +2593,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gUnlockedSkins.store(enabled);
             if (enabled) requestHooks(kHookSkin);
             break;
-        case FeatureTeleKill:
-            gTeleKill.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookWeaponUpdate | kHookPlayerUpdate | kHookPlayerSerialize);
-            break;
+
         case FeatureUnderground:
             gUnderground.store(enabled);
             if (enabled) requestHooks(kHookPlayerUpdate);
@@ -2598,14 +2601,6 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureAutoFireAim:
             gAutoFireAim.store(enabled);
             if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerUpdate | kHookPlayerSerialize);
-            break;
-        case FeatureKillfeedSpoofer:
-            gKillfeedSpoofer.store(enabled);
-            if (enabled) requestHooks(kHookName);
-            break;
-        case FeatureTeleportPlayer:
-            gTeleportPlayer.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerUpdate);
             break;
         case FeatureEspDistance:
             gEspDistance.store(value > 0 ? static_cast<float>(value) : 500.0f);
@@ -2683,10 +2678,6 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gChams.store(enabled);
             if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerLate | kHookEnemyLate | kHookBot);
             break;
-        case FeatureBlackSky:
-            gBlackSky.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate);
-            break;
         case FeatureDeviceSpoof:
             gDeviceSpoof.store(enabled);
             if (enabled && gFunctionsResolved.load()) {
@@ -2721,15 +2712,18 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gFovChanger.store(value > 0 ? value : 0);
             if (value > 0) requestHooks(kHookCameraFov | kHookFire);
             break;
-        case FeatureEspColor:
-            if (value != 0) {
-                int packed = value & 0xFFFFFF;
-                gEspColorR.store(static_cast<float>((packed >> 16) & 0xFF) / 255.0f);
-                gEspColorG.store(static_cast<float>((packed >> 8) & 0xFF) / 255.0f);
-                gEspColorB.store(static_cast<float>(packed & 0xFF) / 255.0f);
-                requestHooks(kHookFire);
-            }
-            break;
+        case FeatureEspBoxColor: setColor(gEspBoxColorR, gEspBoxColorG, gEspBoxColorB, value); return;
+        case FeatureEspLineColor: setColor(gEspLineColorR, gEspLineColorG, gEspLineColorB, value); return;
+        case FeatureEspTextColor: setColor(gEspTextColorR, gEspTextColorG, gEspTextColorB, value); return;
+        case FeatureEspSkeletonColor: setColor(gEspSkeletonColorR, gEspSkeletonColorG, gEspSkeletonColorB, value); return;
+        case FeatureEspThickness: gEspThickness.store(std::max(1, std::min(5, value))); return;
+        case FeatureChamsWalls: gChamsWalls.store(enabled); gHologramMaterial = nullptr; return;
+        case FeatureChamsRainbow: gChamsRainbow.store(enabled); return;
+        case FeatureChamsAlpha: gChamsAlpha.store(std::max(10, std::min(100, value))); gHologramMaterial = nullptr; return;
+        case FeatureChamsColor: setColor(gChamsColorR, gChamsColorG, gChamsColorB, value); gHologramMaterial = nullptr; return;
+        case FeatureChamsTeammates: gChamsTeammates.store(enabled); return;
+        case FeatureRainbowEsp: gRainbowEsp.store(enabled); return;
+        case FeatureRainbowSpeed: gRainbowSpeed.store(std::max(1, std::min(10, value))); return;
     }
 }
 
@@ -2749,15 +2743,10 @@ bool getFeatureBool(int feature) {
         case FeatureAutoRespawn: return gAutoRespawn.load();
         case FeatureFlyHack: return gFlyHack.load();
         case FeatureClimbJumping: return gClimbJumping.load();
-        case FeatureSpinBot: return gSpinBot.load();
-        case FeatureGiantEnemy: return gGiantEnemy.load();
         case FeatureAntiCheatBypass: return gAntiCheatBypass.load();
         case FeatureUnlockedSkins: return gUnlockedSkins.load();
-        case FeatureTeleKill: return gTeleKill.load();
         case FeatureUnderground: return gUnderground.load();
         case FeatureAutoFireAim: return gAutoFireAim.load();
-        case FeatureKillfeedSpoofer: return gKillfeedSpoofer.load();
-        case FeatureTeleportPlayer: return gTeleportPlayer.load();
         case FeatureEspLine: return gEspLine.load();
         case FeatureEspBox: return gEspBox.load();
         case FeatureSilentAim360: return gSilentAim360.load();
@@ -2770,17 +2759,18 @@ bool getFeatureBool(int feature) {
         case FeatureEspDistanceText: return gEspDistanceText.load();
         case FeatureEspRadar: return gEspRadar.load();
         case FeatureChams: return gChams.load();
-        case FeatureBlackSky: return gBlackSky.load();
         case FeatureDeviceSpoof: return gDeviceSpoof.load();
         case FeatureEspArrows: return gEspArrows.load();
         case FeatureEspOutline: return gEspOutline.load();
         case FeatureEspTeammates: return gEspTeammates.load();
         case FeatureAimFovCircle: return gAimFovCircle.load();
-        case FeatureAimSmoothing: return gAimSmoothing.load() > 1;
         case FeatureCrosshair: return gCrosshair.load();
         case FeatureFpsCounter: return gFpsCounter.load();
         case FeatureWatermark: return gWatermark.load();
-        case FeatureFovChanger: return gFovChanger.load() > 0;
+        case FeatureChamsWalls: return gChamsWalls.load();
+        case FeatureChamsRainbow: return gChamsRainbow.load();
+        case FeatureChamsTeammates: return gChamsTeammates.load();
+        case FeatureRainbowEsp: return gRainbowEsp.load();
         default: return false;
     }
 }

@@ -77,36 +77,36 @@ public class Menu {
     //region Variable
     public static final String TAG = "Mod_Menu"; //Tag for logcat
 
-    int TEXT_COLOR = Color.parseColor("#E8E8F0");
-    int TEXT_COLOR_2 = Color.parseColor("#FFFFFFFF");
-    int TEXT_MUTED = Color.parseColor("#6B7280");
-    int MENU_BG_COLOR = Color.parseColor("#000A0A0F");
+    int TEXT_COLOR = Color.parseColor("#D7D5E2");
+    int TEXT_COLOR_2 = Color.parseColor("#F2F1F7");
+    int TEXT_MUTED = Color.parseColor("#8A8799");
+    int MENU_BG_COLOR = Color.parseColor("#F014141C");
     int MENU_FEATURE_BG_COLOR = Color.parseColor("#00000000");
-    int MENU_WIDTH = 382;
-    int MENU_HEIGHT = 220;
+    int MENU_WIDTH = 392;
+    int MENU_HEIGHT = 235;
     int POS_X = 8;
     int POS_Y = 100;
 
-    int MENU_CORNER = 24;
+    int MENU_CORNER = 10;
     int ICON_SIZE = 45;
     float ICON_ALPHA = 1f;
     int OPEN_BTN_SIZE = 68;
     int OPEN_BTN_COLOR = Color.parseColor("#CC0A0A0F");
-    int OPEN_BTN_BORDER = Color.parseColor("#6000D9FF");
-    int OPEN_BTN_TEXT = Color.parseColor("#FFE8E8F0");
-    int ACCENT = Color.parseColor("#00D9FF");
-    int ACCENT_2 = Color.parseColor("#8B5CF6");
-    int ACCENT_DIM = Color.parseColor("#4000D9FF");
-    int ROW_BG = Color.parseColor("#1A1A28");
-    int ROW_BG_PRESSED = Color.parseColor("#242436");
-    int ROW_BORDER = Color.parseColor("#2A2A3D");
-    int PANEL_BORDER = Color.parseColor("#4000D9FF");
+    int OPEN_BTN_BORDER = Color.parseColor("#557B6DFF");
+    int OPEN_BTN_TEXT = Color.parseColor("#FFECEAF5");
+    int ACCENT = Color.parseColor("#7B6DFF");
+    int ACCENT_2 = Color.parseColor("#59D6C4");
+    int ACCENT_DIM = Color.parseColor("#337B6DFF");
+    int ROW_BG = Color.parseColor("#1C1D29");
+    int ROW_BG_PRESSED = Color.parseColor("#282A3A");
+    int ROW_BORDER = Color.parseColor("#313346");
+    int PANEL_BORDER = Color.parseColor("#3A3D52");
     String MENU_TITLE = "OBSIDIAN";
     String MENU_SUBTITLE = "premium • <b>mod menu</b>";
-    int BtnON = Color.parseColor("#00D9FF");
-    int BtnOFF = Color.parseColor("#1A1A28");
-    int CheckBoxColor = Color.parseColor("#00D9FF");
-    int RadioColor = Color.parseColor("#00D9FF");
+    int BtnON = Color.parseColor("#7B6DFF");
+    int BtnOFF = Color.parseColor("#1C1D29");
+    int CheckBoxColor = Color.parseColor("#59D6C4");
+    int RadioColor = Color.parseColor("#7B6DFF");
     //********************************************************************//
 
     RelativeLayout mCollapsed, mRootContainer;
@@ -115,14 +115,14 @@ public class Menu {
     LinearLayout[] categoryViews = new LinearLayout[6];
     TextView[] navButtons = new TextView[6];
     String[] allFeatures;
-    final String[] CATEGORIES = {"COMBAT", "VISUALS", "WEAPONS", "MOVE", "PLAYER", "MISC"};
+    final String[] CATEGORIES = {"COMBAT", "VISUALS", "CHAMS", "WEAPONS", "MOVE", "PLAYER"};
     final int[][] CATEGORY_INDEXES = {
-            {11, 26, 30, 31, 34, 37, 38, 39, 40, 41, 57, 8},
-            {10, 29, 36, 35, 42, 43, 44, 45, 46, 47, 48, 49, 52, 53, 54, 55, 56, 58, 59, 61, 62, 50},
+            {11, 21, 23, 24, 27, 30, 31, 32, 33, 34, 48, 49, 8},
+            {10, 22, 28, 29, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 64, 65},
+            {42, 59, 60, 61, 62, 63},
             {1, 2, 3, 4, 12, 13, 9},
-            {7, 32, 6, 15, 17, 16, 5, 25, 33},
-            {0, 14, 23, 28, 24, 20, 21, 18, 19},
-            {27, 51, 22, 60}
+            {7, 25, 6, 15, 17, 16, 5, 20, 26},
+            {0, 14, 18, 19, 43}
     };
     int activeCategory = 0;
     LinearLayout.LayoutParams scrlLLExpanded, scrlLL;
@@ -930,16 +930,23 @@ showColorDialog(zc02, zc03, swatch);
         return drawable;
     }
 
-    private void applyColorPreview(TextView preview, int[] rgb) {
-        if (preview == null || rgb == null) return;
-        GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(0xFF000000 | ((rgb[0] << 16) | (rgb[1] << 8) | rgb[2]));
-        drawable.setCornerRadius(dp(10));
-        preview.setBackground(drawable);
+    private void applyColorPreview(TextView preview, TextView hex, int[] rgb) {
+        if (rgb == null) return;
+        int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+        if (preview != null) {
+            GradientDrawable drawable = new GradientDrawable();
+            drawable.setColor(0xFF000000 | packed);
+            drawable.setCornerRadius(dp(10));
+            drawable.setStroke(dp(1), Color.parseColor("#3A3D52"));
+            preview.setBackground(drawable);
+        }
+        if (hex != null) {
+            hex.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
+        }
     }
 
     private void showColorDialog(final int featureId, final String featureName, final View swatch) {
-int stored = Preferences.with(getContext).readInt(featureId);
+        int stored = Preferences.with(getContext).readInt(featureId);
         int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
         final int[] rgb = {(initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF};
 
@@ -948,9 +955,47 @@ int stored = Preferences.with(getContext).readInt(featureId);
         content.setPadding(dp(16), dp(16), dp(16), dp(16));
 
         final TextView preview = new TextView(getContext);
-        content.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(52)));
+        preview.setGravity(Gravity.CENTER);
+        preview.setTextColor(Color.WHITE);
+        preview.setTextSize(12f);
+        preview.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        content.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(58)));
 
-        String[] names = {"R", "G", "B"};
+        final TextView hex = new TextView(getContext);
+        hex.setTextColor(ACCENT_2);
+        hex.setTextSize(12f);
+        hex.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        hex.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hexParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        hexParams.topMargin = dp(6);
+        content.addView(hex, hexParams);
+
+        final TextView[] values = new TextView[3];
+        LinearLayout presets = new LinearLayout(getContext);
+        presets.setOrientation(LinearLayout.HORIZONTAL);
+        presets.setGravity(Gravity.CENTER);
+        presets.setPadding(0, dp(10), 0, dp(2));
+        int[] palette = {0xFF4B6FFF, 0xFF00D9FF, 0xFF59D6C4, 0xFFFFD84B, 0xFFFF6B6B, 0xFFFF4BA6};
+        for (int p : palette) {
+            final int preset = p;
+            View chip = new View(getContext);
+            chip.setBackground(colorSwatch(preset & 0xFFFFFF));
+            chip.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    rgb[0] = (preset >> 16) & 0xFF;
+                    rgb[1] = (preset >> 8) & 0xFF;
+                    rgb[2] = preset & 0xFF;
+                    for (int i = 0; i < 3; i++) values[i].setText(String.valueOf(rgb[i]));
+                    applyColorPreview(preview, hex, rgb);
+                }
+            });
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(dp(26), dp(26));
+            chipParams.rightMargin = dp(6);
+            presets.addView(chip, chipParams);
+        }
+        content.addView(presets);
+
+        String[] names = {"RED", "GREEN", "BLUE"};
         for (int i = 0; i < 3; i++) {
             LinearLayout line = new LinearLayout(getContext);
             line.setOrientation(LinearLayout.HORIZONTAL);
@@ -960,8 +1005,9 @@ int stored = Preferences.with(getContext).readInt(featureId);
             TextView name = new TextView(getContext);
             name.setText(names[i]);
             name.setTextColor(TEXT_COLOR_2);
-            name.setTextSize(13f);
-            line.addView(name, new LinearLayout.LayoutParams(dp(28), WRAP_CONTENT));
+            name.setTextSize(12f);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            line.addView(name, new LinearLayout.LayoutParams(dp(52), WRAP_CONTENT));
 
             SeekBar bar = new SeekBar(getContext);
             bar.setMax(255);
@@ -971,27 +1017,32 @@ int stored = Preferences.with(getContext).readInt(featureId);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 public void onStartTrackingTouch(SeekBar seekBar) {
                 }
-
                 public void onStopTrackingTouch(SeekBar seekBar) {
                 }
-
                 public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
                     rgb[channel] = value;
-                    applyColorPreview(preview, rgb);
+                    values[channel].setText(String.valueOf(value));
+                    applyColorPreview(preview, hex, rgb);
                 }
             });
             line.addView(bar, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
+            values[i] = new TextView(getContext);
+            values[i].setText(String.valueOf(rgb[i]));
+            values[i].setTextColor(TEXT_MUTED);
+            values[i].setTextSize(11f);
+            values[i].setGravity(Gravity.CENTER);
+            line.addView(values[i], new LinearLayout.LayoutParams(dp(32), WRAP_CONTENT));
             content.addView(line);
         }
-        applyColorPreview(preview, rgb);
+        applyColorPreview(preview, hex, rgb);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext);
         builder.setTitle(featureName);
         builder.setView(content);
         builder.setPositiveButton("Apply", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface dialog, int which) {
-int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
+                int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
                 Preferences.changeFeatureInt(featureName, featureId, 0x01000000 | packed);
                 if (swatch != null) {
                     swatch.setBackground(colorSwatch(packed));
@@ -1626,7 +1677,7 @@ GradientDrawable gd = new GradientDrawable();
 GradientDrawable tint = new GradientDrawable();
         tint.setCornerRadius(dp(12));
         tint.setColor((zc76 & 0x00FFFFFF) | 0x40000000); //soft tint of the zc38 zc76
-        GradientDrawable card = rounded(ROW_BG, 12, ROW_BORDER, 1);
+        GradientDrawable card = rounded(ROW_BG, 8, ROW_BORDER, 1);
         return new LayerDrawable(new Drawable[]{tint, card});
     }
 
@@ -1700,11 +1751,11 @@ for (int i = 0; i < navButtons.length; i++) {
             TextView zc19 = navButtons[i];
             if (zc19 == null) continue;
             boolean selected = i == activeCategory;
-            GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{selected ? Color.parseColor("#244057") : Color.parseColor("#121B24"),
-                            selected ? Color.parseColor("#162B3C") : Color.parseColor("#0E161E")});
-            bg.setCornerRadius(dp(10));
-            bg.setStroke(dp(1), selected ? ACCENT : Color.parseColor("#22313F"));
+            GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{selected ? ACCENT : Color.parseColor("#1B1C27"),
+                            selected ? ACCENT_2 : Color.parseColor("#161722")});
+            bg.setCornerRadius(dp(8));
+            bg.setStroke(dp(1), selected ? ACCENT_2 : Color.parseColor("#2C2E3D"));
             zc19.setBackground(bg);
             zc19.setTextColor(selected ? Color.WHITE : TEXT_MUTED);
             zc19.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
