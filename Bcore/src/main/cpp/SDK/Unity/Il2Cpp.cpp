@@ -38,14 +38,6 @@ void *(*il2cpp_class_get_type)(void *klass);
 Il2CppObject *(*il2cpp_type_get_object)(const Il2CppType *type);
 }
 
-static bool sameCStr(const char *a, const char *b) {
-    return a != nullptr && b != nullptr && strcmp(a, b) == 0;
-}
-
-static const char *showCStr(const char *value) {
-    return value != nullptr ? value : "";
-}
-
 int is_surrogate(UTF16 uc) {
     return (uc - 0xd800u) < 2048u;
 }
@@ -124,7 +116,7 @@ void *Il2CppGetImageByName(const char *image) {
             continue;
         }
         const char *img_name = il2cpp_image_get_name(img);
-        if (sameCStr(img_name, image)) {
+        if (img_name != nullptr && strcmp(img_name, image) == 0) {
             return img;
         }
     }
@@ -303,47 +295,42 @@ const MethodInfo *Il2CppGetMethodInfo(const char *image, const char *namespaze, 
 void *Il2CppGetMethodOffset(const char *image, const char *namespaze, const char *clazz, const char *name, char **args, int argsCount) {
     void *img = Il2CppGetImageByName(image);
     if (!img) {
-        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Can't find image %s!", showCStr(image));
+        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Can't find image %s!", image);
         return 0;
     }
     void *klass = Il2CppGetClassType(image, namespaze, clazz);
     if (!klass) {
-        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Can't find class %s for method %s!", showCStr(clazz), showCStr(name));
-        return 0;
-    }
-    if (argsCount < 0 || (argsCount > 0 && args == nullptr)) {
+        __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Can't find class %s for method %s!", clazz, name);
         return 0;
     }
     void *iter = 0;
+    int score = 0;
     void **method = (void **)il2cpp_class_get_methods(klass, &iter);
     while (method) {
         const char *fname = il2cpp_method_get_name(method);
-        if (!sameCStr(fname, name)) {
-            method = (void **)il2cpp_class_get_methods(klass, &iter);
-            continue;
-        }
-        bool matched = true;
-        for (int i = 0; i < argsCount; i++) {
-            void *arg = il2cpp_method_get_param(method, i);
-            const char *tname = arg != nullptr ? il2cpp_type_get_name(arg) : nullptr;
-            if (!sameCStr(tname, args[i])) {
-                __android_log_print(ANDROID_LOG_INFO, g_LogTag, "Argument at index %d didn't matched requested argument!\n\tRequested: %s\n\tActual: %s\nSkipping function...", i, showCStr(args[i]), showCStr(tname));
-                matched = false;
-                break;
+        if (strcmp(fname, name) == 0) {
+            for (int i = 0; i < argsCount; i++) {
+                void *arg = il2cpp_method_get_param(method, i);
+                if (arg) {
+                    const char *tname = il2cpp_type_get_name(arg);
+                    if (strcmp(tname, args[i]) == 0) {
+                        score++;
+                    } else {
+                        __android_log_print(ANDROID_LOG_INFO, g_LogTag, "Argument at index %d didn't matched requested argument!\n\tRequested: %s\n\tActual: %s\nSkipping function...", i, args[i], tname);
+                        score = 0;
+                        goto skip;
+                    }
+                }
             }
         }
-        if (matched) {
-            void *ptr = *method;
-            if (ptr == nullptr) {
-                method = (void **)il2cpp_class_get_methods(klass, &iter);
-                continue;
-            }
-            __android_log_print(ANDROID_LOG_DEBUG, g_LogTag, "%s - [%s] %s::%s: %p", showCStr(image), showCStr(namespaze), showCStr(clazz), showCStr(name), ptr);
-            return ptr;
+        skip:
+        if (score == argsCount) {
+            __android_log_print(ANDROID_LOG_DEBUG, g_LogTag, "%s - [%s] %s::%s: %p", image, namespaze, clazz, name, *method);
+            return *method;
         }
         method = (void **)il2cpp_class_get_methods(klass, &iter);
     }
-    __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Cannot find function %s in class %s!", showCStr(name), showCStr(clazz));
+    __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "Cannot find function %s in class %s!", name, clazz);
     return 0;
 }
 
