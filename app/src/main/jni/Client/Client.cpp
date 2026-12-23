@@ -186,6 +186,11 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
             OBFUSCATE("Toggle_Chams teammates"),
             OBFUSCATE("Toggle_Rainbow ESP"),
             OBFUSCATE("SeekBar_Rainbow speed_1_10"),
+            OBFUSCATE("Toggle_GL chams"),
+            OBFUSCATE("Toggle_GL wireframe"),
+            OBFUSCATE("Toggle_GL outline"),
+            OBFUSCATE("SeekBar_GL width_1_20"),
+            OBFUSCATE("Spinner_GL shader__BumpMap,_MainTex,_BaseMap"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),

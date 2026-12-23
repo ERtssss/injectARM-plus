@@ -18,6 +18,9 @@
 #include <unistd.h>
 #include <vector>
 
+#include <dlfcn.h>
+#include <GLES2/gl2.h>
+
 namespace {
 
 const char *kGameImage = "Assembly-CSharp.dll";
@@ -93,7 +96,12 @@ enum FeatureId {
     FeatureChamsTeammates = 63,
     FeatureRainbowEsp = 64,
     FeatureRainbowSpeed = 65,
-    FeatureCount = 66,
+    FeatureGlChams = 66,
+    FeatureGlWireframe = 67,
+    FeatureGlOutline = 68,
+    FeatureGlWidth = 69,
+    FeatureGlShader = 70,
+    FeatureCount = 71,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -216,6 +224,158 @@ std::atomic<float> gChamsColorR(0.0f); std::atomic<float> gChamsColorG(1.0f); st
 std::atomic<bool> gChamsTeammates(false);
 std::atomic<bool> gRainbowEsp(false);
 std::atomic<int> gRainbowSpeed(3);
+std::atomic<bool> gGlChams(false);
+std::atomic<bool> gGlWireframe(false);
+std::atomic<bool> gGlOutline(false);
+std::atomic<int> gGlWidth(2);
+std::atomic<int> gGlShader(0);
+std::atomic<bool> gGlHooked(false);
+
+static void (*orig_glDrawElements)(GLenum mode, GLsizei count, GLenum type, const void *indices) = nullptr;
+static void (*orig_glDrawArrays)(GLenum mode, GLint first, GLsizei count) = nullptr;
+static GLint (*orig_glGetUniformLocation)(GLuint program, const char *name) = nullptr;
+
+static const char *glShaderName() {
+    switch (gGlShader.load()) {
+        case 1: return "_MainTex";
+        case 2: return "_BaseMap";
+        default: return "_BumpMap";
+    }
+}
+
+static bool glChamsActive() {
+    return gGlChams.load() || gGlWireframe.load() || gGlOutline.load();
+}
+
+static void glChamsColor(float &r, float &g, float &b, float &a) {
+    if (gChamsRainbow.load() || gRainbowEsp.load()) {
+        float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count() % 2000) / 2000.0f;
+        float h = t * 6.0f; int i = (int)h; float f = h - i; float q = 1.0f - f;
+        switch (i % 6) {
+            case 0: r=1; g=f; b=0; break; case 1: r=q; g=1; b=0; break; case 2: r=0; g=1; b=f; break;
+            case 3: r=0; g=q; b=1; break; case 4: r=f; g=0; b=1; break; default: r=1; g=0; b=q; break;
+        }
+    } else {
+        r = gChamsColorR.load(); g = gChamsColorG.load(); b = gChamsColorB.load();
+    }
+    a = static_cast<float>(gChamsAlpha.load()) / 100.0f;
+}
+
+static bool glCurrentProgramHasShader() {
+    if (orig_glGetUniformLocation == nullptr) return false;
+    GLint currProgram = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &currProgram);
+    if (currProgram == 0) return false;
+    const char *name = glShaderName();
+    if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), name) != -1) return true;
+    if (gGlShader.load() == 0) {
+        if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), "_MainTex") != -1) return true;
+        if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), "_BaseMap") != -1) return true;
+    }
+    return false;
+}
+
+static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GLenum type, const void *indices, GLint first) {
+    if (!glChamsActive()) return;
+    if (mode != GL_TRIANGLES || count < 500) return;
+    if (!glCurrentProgramHasShader()) return;
+
+    float r = 0.0f, g = 1.0f, b = 1.0f, a = 1.0f;
+    glChamsColor(r, g, b, a);
+    float width = static_cast<float>(gGlWidth.load() > 0 ? gGlWidth.load() : 2);
+
+    auto draw = [&]() {
+        if (drawElements) {
+            if (orig_glDrawElements) orig_glDrawElements(mode, count, type, indices);
+        } else {
+            if (orig_glDrawArrays) orig_glDrawArrays(mode, first, count);
+        }
+    };
+
+    if (gGlWireframe.load()) {
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBlendColor(r, g, b, a);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glLineWidth(width);
+        if (gChamsWalls.load()) glDepthRangef(1.0f, 0.0f); else glDepthRangef(0.0f, 1.0f);
+        if (drawElements) {
+            if (orig_glDrawElements) orig_glDrawElements(GL_LINE_LOOP, count, type, indices);
+        } else {
+            if (orig_glDrawArrays) orig_glDrawArrays(GL_LINE_LOOP, first, count);
+        }
+    } else if (gGlOutline.load()) {
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
+        if (gChamsWalls.load()) glDepthRangef(1.0f, 0.0f); else glDepthRangef(0.0f, 1.0f);
+        glLineWidth(width + 8.0f);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glBlendColor(0.0f, 0.0f, 0.0f, 1.0f);
+        draw();
+        glBlendColor(r, g, b, a);
+        if (drawElements) {
+            if (orig_glDrawElements) orig_glDrawElements(GL_LINES, count, type, indices);
+        } else {
+            if (orig_glDrawArrays) orig_glDrawArrays(GL_LINES, first, count);
+        }
+    } else if (gGlChams.load()) {
+        if (gChamsWalls.load()) glDepthRangef(1.0f, 0.0f); else glDepthRangef(0.0f, 1.0f);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+        glBlendColor(r, g, b, a);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        draw();
+    }
+
+    glDepthRangef(0.0f, 1.0f);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDisable(GL_BLEND);
+    glLineWidth(1.0f);
+}
+
+static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
+    if (orig_glGetUniformLocation == nullptr) return -1;
+    return orig_glGetUniformLocation(program, name);
+}
+
+static void hooked_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) {
+    if (orig_glDrawElements == nullptr) return;
+    orig_glDrawElements(mode, count, type, indices);
+    applyGlChamsCommon(mode, count, true, type, indices, 0);
+}
+
+static void hooked_glDrawArrays(GLenum mode, GLint first, GLsizei count) {
+    if (orig_glDrawArrays == nullptr) return;
+    orig_glDrawArrays(mode, first, count);
+    applyGlChamsCommon(mode, count, false, GL_UNSIGNED_SHORT, nullptr, first);
+}
+
+static void installGlChamsHooks() {
+    if (gGlHooked.exchange(true)) return;
+    void *handle = dlopen("libGLESv2.so", RTLD_NOW);
+    if (handle == nullptr) handle = dlopen("libGLESv2.so", RTLD_LAZY);
+    if (handle == nullptr) {
+        gGlHooked.store(false);
+        return;
+    }
+    void *pGetUniform = dlsym(handle, "glGetUniformLocation");
+    void *pDrawElements = dlsym(handle, "glDrawElements");
+    void *pDrawArrays = dlsym(handle, "glDrawArrays");
+    if (pGetUniform != nullptr) {
+        DobbyHook(pGetUniform, reinterpret_cast<void *>(hooked_glGetUniformLocation), reinterpret_cast<void **>(&orig_glGetUniformLocation));
+    }
+    if (pDrawElements != nullptr) {
+        DobbyHook(pDrawElements, reinterpret_cast<void *>(hooked_glDrawElements), reinterpret_cast<void **>(&orig_glDrawElements));
+    }
+    if (pDrawArrays != nullptr) {
+        DobbyHook(pDrawArrays, reinterpret_cast<void *>(hooked_glDrawArrays), reinterpret_cast<void **>(&orig_glDrawArrays));
+    }
+    FBLOG("GL chams hooks installed getUniform=%p drawElements=%p drawArrays=%p", pGetUniform, pDrawElements, pDrawArrays);
+    if (orig_glDrawElements == nullptr && orig_glDrawArrays == nullptr) {
+        gGlHooked.store(false);
+    }
+}
 
 struct Vec3 {
     float x;
@@ -2725,6 +2885,24 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureChamsTeammates: gChamsTeammates.store(enabled); return;
         case FeatureRainbowEsp: gRainbowEsp.store(enabled); return;
         case FeatureRainbowSpeed: gRainbowSpeed.store(std::max(1, std::min(10, value))); return;
+        case FeatureGlChams:
+            gGlChams.store(enabled);
+            if (enabled) installGlChamsHooks();
+            return;
+        case FeatureGlWireframe:
+            gGlWireframe.store(enabled);
+            if (enabled) installGlChamsHooks();
+            return;
+        case FeatureGlOutline:
+            gGlOutline.store(enabled);
+            if (enabled) installGlChamsHooks();
+            return;
+        case FeatureGlWidth:
+            gGlWidth.store(std::max(1, std::min(20, value)));
+            return;
+        case FeatureGlShader:
+            gGlShader.store(value);
+            return;
     }
 }
 
@@ -2772,6 +2950,9 @@ bool getFeatureBool(int feature) {
         case FeatureChamsRainbow: return gChamsRainbow.load();
         case FeatureChamsTeammates: return gChamsTeammates.load();
         case FeatureRainbowEsp: return gRainbowEsp.load();
+        case FeatureGlChams: return gGlChams.load();
+        case FeatureGlWireframe: return gGlWireframe.load();
+        case FeatureGlOutline: return gGlOutline.load();
         default: return false;
     }
 }

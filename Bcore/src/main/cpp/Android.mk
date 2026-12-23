@@ -59,5 +59,5 @@ LOCAL_ARM_MODE := arm
 
 LOCAL_CPP_FEATURES := exceptions
 LOCAL_STATIC_LIBRARIES := libdobby xdl
-LOCAL_LDLIBS := -llog -landroid -lz
+LOCAL_LDLIBS := -llog -landroid -lz -lGLESv2 -lEGL
 include $(BUILD_SHARED_LIBRARY)
