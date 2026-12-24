@@ -115,6 +115,7 @@ public class Menu {
     LinearLayout[] categoryViews = new LinearLayout[6];
     private Spinner glShaderSpinner;
     private ArrayAdapter<String> glShaderAdapter;
+    private AdapterView.OnItemSelectedListener glShaderListener;
     TextView[] navButtons = new TextView[6];
     String[] allFeatures;
     final String[] CATEGORIES = {"COMBAT", "VISUALS", "CHAMS", "WEAPONS", "MOVE", "PLAYER"};
@@ -206,11 +207,13 @@ public class Menu {
     private void refreshGlShaderSpinner() {
         if (glShaderSpinner == null || glShaderAdapter == null) return;
         int selected = glShaderSpinner.getSelectedItemPosition();
+        glShaderSpinner.setOnItemSelectedListener(null);
         glShaderAdapter.clear();
         glShaderAdapter.addAll(getGlShaderItems());
         glShaderAdapter.notifyDataSetChanged();
         if (selected < 0 || selected >= glShaderAdapter.getCount()) selected = 0;
         glShaderSpinner.setSelection(selected);
+        glShaderSpinner.setOnItemSelectedListener(glShaderListener);
     }
 
     private void showGlShadersDialog() {
@@ -1292,17 +1295,24 @@ Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
             glShaderAdapter = aa;
         }
         spinner.setSelection(Math.min(Preferences.loadPrefInt(zc03, zc02), lists.size() - 1));
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+        AdapterView.OnItemSelectedListener listener = new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int zc50, long id) {
-Preferences.changeFeatureInt(spinner.getSelectedItem().toString(), zc02, zc50);
-                ((TextView) parentView.getChildAt(0)).setTextColor(TEXT_COLOR_2);
+                if (spinner.getSelectedItem() != null) {
+                    Preferences.changeFeatureInt(spinner.getSelectedItem().toString(), zc02, zc50);
+                }
+                View child = parentView.getChildAt(0);
+                if (child instanceof TextView) {
+                    ((TextView) child).setTextColor(TEXT_COLOR_2);
+                }
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> zc75) {
 }
-        });
+        };
+        if (zc02 == 70) glShaderListener = listener;
+        spinner.setOnItemSelectedListener(listener);
         linearLayout2.addView(spinner);
         zc20.addView(linearLayout2, rowParams());
     }
