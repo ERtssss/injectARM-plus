@@ -113,15 +113,12 @@ public class Menu {
     LinearLayout mExpanded, mods, mCollapse;
     LinearLayout sideNav, contentColumn;
     LinearLayout[] categoryViews = new LinearLayout[6];
-    private Spinner glShaderSpinner;
-    private ArrayAdapter<String> glShaderAdapter;
-    private java.util.List<String> glShaderItems = new java.util.ArrayList<>();
-    private AdapterView.OnItemSelectedListener glShaderListener;
+    private TextView glShaderValue;
     private final Handler shaderRefreshHandler = new Handler();
     private boolean shaderRefreshStarted = false;
     private final Runnable shaderRefreshRunnable = new Runnable() {
         public void run() {
-            if (activeCategory == 2) refreshGlShaderSpinner();
+            if (activeCategory == 2) refreshGlShaderView();
             shaderRefreshHandler.postDelayed(this, 1500);
         }
     };
@@ -214,19 +211,69 @@ public class Menu {
         return items;
     }
 
-    private void refreshGlShaderSpinner() {
-        if (glShaderSpinner == null || glShaderAdapter == null) return;
+    private int glShaderIndex(java.util.List<String> items) {
+        int selected = Preferences.loadPrefInt("GL shader", 70);
+        if (selected < 0 || selected >= items.size()) return 0;
+        return selected;
+    }
+
+    private void refreshGlShaderView() {
+        if (glShaderValue == null) return;
         java.util.List<String> items = getGlShaderItems();
-        if (items.equals(glShaderItems)) return;
-        int selected = glShaderSpinner.getSelectedItemPosition();
-        glShaderSpinner.setOnItemSelectedListener(null);
-        glShaderAdapter.clear();
-        glShaderAdapter.addAll(items);
-        glShaderAdapter.notifyDataSetChanged();
-        if (selected < 0 || selected >= glShaderAdapter.getCount()) selected = 0;
-        glShaderSpinner.setSelection(selected);
-        glShaderSpinner.setOnItemSelectedListener(glShaderListener);
-        glShaderItems = items;
+        int selected = glShaderIndex(items);
+        glShaderValue.setText(items.get(selected) + " (" + (items.size() - 1) + ")");
+    }
+
+    private void ShaderSelector(LinearLayout zc20) {
+        LinearLayout zc10 = new LinearLayout(getContext);
+        zc10.setOrientation(LinearLayout.HORIZONTAL);
+        zc10.setGravity(Gravity.CENTER_VERTICAL);
+        zc10.setPadding(dp(12), dp(9), dp(9), dp(9));
+        zc10.setBackground(cardBackground());
+        zc10.addView(accentStripe());
+
+        TextView label = new TextView(getContext);
+        label.setText("GL shader");
+        label.setTextColor(TEXT_COLOR_2);
+        label.setTextSize(13.5f);
+        label.setSingleLine(true);
+        zc10.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+
+        glShaderValue = new TextView(getContext);
+        glShaderValue.setTextColor(Color.parseColor("#00D9FF"));
+        glShaderValue.setTextSize(12.5f);
+        glShaderValue.setSingleLine(true);
+        glShaderValue.setEllipsize(TextUtils.TruncateAt.END);
+        zc10.addView(glShaderValue, new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT));
+        zc20.addView(zc10, rowParams());
+        refreshGlShaderView();
+
+        zc10.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                final java.util.List<String> items = getGlShaderItems();
+                final String[] options = items.toArray(new String[0]);
+                AlertDialog.Builder builder = new AlertDialog.Builder(getContext);
+                builder.setTitle("GL shader (" + (items.size() - 1) + ")");
+                builder.setSingleChoiceItems(options, glShaderIndex(items), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        Preferences.changeFeatureInt("GL shader", 70, which);
+                        refreshGlShaderView();
+                        dialog.dismiss();
+                    }
+                });
+                builder.setNeutralButton("Refresh", null);
+                builder.setNegativeButton("Cancel", null);
+                AlertDialog dialog = builder.create();
+                dialog.getWindow().setType(Build.VERSION.SDK_INT >= 26 ? 2038 : 2002);
+                dialog.show();
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        dialog.dismiss();
+                        refreshGlShaderView();
+                    }
+                });
+            }
+        });
     }
 
     private void showGlShadersDialog() {
@@ -1148,6 +1195,10 @@ showColorDialog(zc02, zc03, swatch);
     }
 
     private void Button(LinearLayout zc20, final int zc02, final String zc03) {
+if (zc02 == 70) {
+        ShaderSelector(zc20);
+        return;
+    }
 LinearLayout zc10 = new LinearLayout(getContext);
         zc10.setOrientation(LinearLayout.HORIZONTAL);
         zc10.setGravity(Gravity.CENTER_VERTICAL);
@@ -1181,8 +1232,9 @@ switch (zc02) {
                         showGlShadersDialog();
                         return;
                     case -301:
-                        refreshGlShaderSpinner();
-                        android.widget.Toast.makeText(getContext, "GL shaders updated", android.widget.Toast.LENGTH_SHORT).show();
+                        refreshGlShaderView();
+                        java.util.List<String> items = getGlShaderItems();
+                        android.widget.Toast.makeText(getContext, "GL shaders: " + (items.size() - 1), android.widget.Toast.LENGTH_SHORT).show();
                         return;
                 }
                 Preferences.changeFeatureInt(zc03, zc02, 0);
@@ -1282,11 +1334,6 @@ Preferences.changeFeatureBool(zc60, zc02, zc34);
     private void Spinner(LinearLayout zc20, final int zc02, final String zc03, final String zc22) {
 Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
         final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
-        if (zc02 == 70) {
-            lists.clear();
-            glShaderItems = getGlShaderItems();
-            lists.addAll(glShaderItems);
-        }
 
         // Create another LinearLayout as a workaround to use it as a background
         // to keep the down arrow symbol. No arrow symbol if setBackgroundColor set
@@ -1311,11 +1358,7 @@ Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
         aa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         //Setting the ArrayAdapter zc71 on the Spinner'
         spinner.setAdapter(aa);
-        if (zc02 == 70) {
-            glShaderSpinner = spinner;
-            glShaderAdapter = aa;
-        }
-        spinner.setSelection(Math.min(Preferences.loadPrefInt(zc03, zc02), lists.size() - 1));
+        spinner.setSelection(Preferences.loadPrefInt(zc03, zc02));
         AdapterView.OnItemSelectedListener listener = new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int zc50, long id) {
@@ -1332,7 +1375,6 @@ Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
             public void onNothingSelected(AdapterView<?> zc75) {
 }
         };
-        if (zc02 == 70) glShaderListener = listener;
         spinner.setOnItemSelectedListener(listener);
         linearLayout2.addView(spinner);
         zc20.addView(linearLayout2, rowParams());
@@ -1855,7 +1897,7 @@ activeCategory = zc12;
         }
         mods = target;
         showFeatureView(mods);
-        if (zc12 == 2) refreshGlShaderSpinner();
+        if (zc12 == 2) refreshGlShaderView();
     }
 
     private void updateNavButtons() {
