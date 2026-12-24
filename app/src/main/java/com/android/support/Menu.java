@@ -208,7 +208,8 @@ public class Menu {
                     if (!n.isEmpty()) items.add(n);
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.e(TAG, "getGlShaderItems err", t);
         }
         return items;
     }
@@ -1599,11 +1600,6 @@ Preferences.changeFeatureBool(zc03, zc02, isChecked);
     private void RadioButton(LinearLayout zc20, final int zc02, String zc03, final String zc22) {
 //Credit: LoraZalora
         final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
-        if (zc02 == 70) {
-            lists.clear();
-            glShaderItems = getGlShaderItems();
-            lists.addAll(glShaderItems);
-        }
 
         LinearLayout card = new LinearLayout(getContext);
         card.setOrientation(LinearLayout.VERTICAL);

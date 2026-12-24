@@ -2993,6 +2993,14 @@ bool getFeatureBool(int feature) {
 
 std::string getGlShaders() {
     std::lock_guard<std::mutex> lock(gGlShaderMutex);
+    static size_t lastLogged = static_cast<size_t>(-1);
+    if (gGlShaderList.size() != lastLogged) {
+        lastLogged = gGlShaderList.size();
+        FBLOG("GL shader list count=%zu dump=%d", lastLogged, gGlDumpShaders.load() ? 1 : 0);
+        if (!gGlShaderList.empty()) {
+            FBLOG("GL shader first=%s", gGlShaderList.front().c_str());
+        }
+    }
     if (gGlShaderList.empty()) {
         return "";
     }
