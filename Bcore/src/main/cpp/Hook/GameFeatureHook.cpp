@@ -237,9 +237,11 @@ static GLint (*orig_glGetUniformLocation)(GLuint program, const char *name) = nu
 
 static const char *glShaderName() {
     switch (gGlShader.load()) {
-        case 1: return "_MainTex";
-        case 2: return "_BaseMap";
-        default: return "_BumpMap";
+        case 1: return "_BumpMap";
+        case 2: return "_MainTex";
+        case 3: return "_BaseMap";
+        case 4: return "_Color";
+        default: return "";
     }
 }
 
@@ -268,10 +270,12 @@ static bool glCurrentProgramHasShader() {
     glGetIntegerv(GL_CURRENT_PROGRAM, &currProgram);
     if (currProgram == 0) return false;
     const char *name = glShaderName();
-    if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), name) != -1) return true;
-    if (gGlShader.load() == 0) {
-        if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), "_MainTex") != -1) return true;
-        if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), "_BaseMap") != -1) return true;
+    if (name[0] != '\0') {
+        return orig_glGetUniformLocation(static_cast<GLuint>(currProgram), name) != -1;
+    }
+    static const char *autoNames[] = {"_BumpMap", "_MainTex", "_BaseMap", "_Color"};
+    for (const char *autoName : autoNames) {
+        if (orig_glGetUniformLocation(static_cast<GLuint>(currProgram), autoName) != -1) return true;
     }
     return false;
 }
