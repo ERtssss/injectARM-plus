@@ -115,7 +115,16 @@ public class Menu {
     LinearLayout[] categoryViews = new LinearLayout[6];
     private Spinner glShaderSpinner;
     private ArrayAdapter<String> glShaderAdapter;
+    private java.util.List<String> glShaderItems = new java.util.ArrayList<>();
     private AdapterView.OnItemSelectedListener glShaderListener;
+    private final Handler shaderRefreshHandler = new Handler();
+    private boolean shaderRefreshStarted = false;
+    private final Runnable shaderRefreshRunnable = new Runnable() {
+        public void run() {
+            if (activeCategory == 2) refreshGlShaderSpinner();
+            shaderRefreshHandler.postDelayed(this, 1500);
+        }
+    };
     TextView[] navButtons = new TextView[6];
     String[] allFeatures;
     final String[] CATEGORIES = {"COMBAT", "VISUALS", "CHAMS", "WEAPONS", "MOVE", "PLAYER"};
@@ -206,14 +215,17 @@ public class Menu {
 
     private void refreshGlShaderSpinner() {
         if (glShaderSpinner == null || glShaderAdapter == null) return;
+        java.util.List<String> items = getGlShaderItems();
+        if (items.equals(glShaderItems)) return;
         int selected = glShaderSpinner.getSelectedItemPosition();
         glShaderSpinner.setOnItemSelectedListener(null);
         glShaderAdapter.clear();
-        glShaderAdapter.addAll(getGlShaderItems());
+        glShaderAdapter.addAll(items);
         glShaderAdapter.notifyDataSetChanged();
         if (selected < 0 || selected >= glShaderAdapter.getCount()) selected = 0;
         glShaderSpinner.setSelection(selected);
         glShaderSpinner.setOnItemSelectedListener(glShaderListener);
+        glShaderItems = items;
     }
 
     private void showGlShadersDialog() {
@@ -513,6 +525,10 @@ rootFrame.addView(mRootContainer);
                         Button(mods, -301, "Refresh shaders");
                         showFeatureView(mods);
                         viewLoaded = true;
+                        if (!shaderRefreshStarted) {
+                            shaderRefreshStarted = true;
+                            shaderRefreshHandler.post(shaderRefreshRunnable);
+                        }
                     }
                     handler.postDelayed(this, 600);
                 } else {
@@ -788,7 +804,10 @@ for (int i = 0; i < listFT.length; i++) {
             boolean zc36 = false;
             //Log.i("featureList", listFT[i]);
             String zc48 = listFT[i];
-            if (zc48.contains("_True")) {
+            if (zc48.contains("_TRUE")) {
+                zc36 = true;
+                zc48 = zc48.replaceFirst("_TRUE", "");
+            } else if (zc48.contains("_True")) {
                 zc36 = true;
                 zc48 = zc48.replaceFirst("_True", "");
             }
@@ -1264,7 +1283,8 @@ Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
         final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
         if (zc02 == 70) {
             lists.clear();
-            lists.addAll(getGlShaderItems());
+            glShaderItems = getGlShaderItems();
+            lists.addAll(glShaderItems);
         }
 
         // Create another LinearLayout as a workaround to use it as a background
@@ -1581,7 +1601,8 @@ Preferences.changeFeatureBool(zc03, zc02, isChecked);
         final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
         if (zc02 == 70) {
             lists.clear();
-            lists.addAll(getGlShaderItems());
+            glShaderItems = getGlShaderItems();
+            lists.addAll(glShaderItems);
         }
 
         LinearLayout card = new LinearLayout(getContext);

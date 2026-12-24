@@ -2934,10 +2934,6 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gGlDumpShaders.store(enabled);
             if (enabled) {
                 installGlChamsHooks();
-            } else {
-                std::lock_guard<std::mutex> lock(gGlShaderMutex);
-                gGlShaderSeen.clear();
-                gGlShaderList.clear();
             }
             return;
     }
