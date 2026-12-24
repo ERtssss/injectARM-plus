@@ -17,6 +17,7 @@
 #include <pthread.h>
 #include <set>
 #include <string>
+#include <vector>
 #include <unistd.h>
 #include <vector>
 
@@ -235,20 +236,20 @@ std::atomic<int> gGlShader(0);
 std::atomic<bool> gGlHooked(false);
 std::atomic<bool> gGlDumpShaders(false);
 static std::mutex gGlShaderMutex;
-static std::set<std::string> gGlShaderNames;
+static std::set<std::string> gGlShaderSeen;
+static std::vector<std::string> gGlShaderList;
 
 static void (*orig_glDrawElements)(GLenum mode, GLsizei count, GLenum type, const void *indices) = nullptr;
 static void (*orig_glDrawArrays)(GLenum mode, GLint first, GLsizei count) = nullptr;
 static GLint (*orig_glGetUniformLocation)(GLuint program, const char *name) = nullptr;
 
-static const char *glShaderName() {
-    switch (gGlShader.load()) {
-        case 1: return "_BumpMap";
-        case 2: return "_MainTex";
-        case 3: return "_BaseMap";
-        case 4: return "_Color";
-        default: return "";
-    }
+static std::string glShaderName() {
+    int index = gGlShader.load();
+    if (index <= 0) return std::string();
+    std::lock_guard<std::mutex> lock(gGlShaderMutex);
+    size_t pos = static_cast<size_t>(index - 1);
+    if (pos >= gGlShaderList.size()) return std::string();
+    return gGlShaderList[pos];
 }
 
 static bool glChamsActive() {
@@ -275,9 +276,9 @@ static bool glCurrentProgramHasShader() {
     GLint currProgram = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &currProgram);
     if (currProgram == 0) return false;
-    const char *name = glShaderName();
-    if (name[0] != '\0') {
-        return orig_glGetUniformLocation(static_cast<GLuint>(currProgram), name) != -1;
+    std::string name = glShaderName();
+    if (!name.empty()) {
+        return orig_glGetUniformLocation(static_cast<GLuint>(currProgram), name.c_str()) != -1;
     }
     static const char *autoNames[] = {"_BumpMap", "_MainTex", "_BaseMap", "_Color"};
     for (const char *autoName : autoNames) {
@@ -350,7 +351,13 @@ static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
         bool inserted = false;
         {
             std::lock_guard<std::mutex> lock(gGlShaderMutex);
-            inserted = gGlShaderNames.insert(std::string(name)).second;
+            std::string uniform(name);
+            inserted = gGlShaderSeen.insert(uniform).second;
+            if (inserted && uniform[0] == '_' && uniform.find('[') == std::string::npos &&
+                uniform.size() > 3 && uniform.compare(uniform.size() - 3, 3, "_ST") != 0 &&
+                uniform.compare(0, 13, "_WorldSpace") != 0) {
+                gGlShaderList.push_back(uniform);
+            }
         }
         if (inserted) {
             FBLOG("GL shader uniform: %s", name);
@@ -2929,7 +2936,8 @@ void applyFeatureChange(int feature, bool enabled, int value) {
                 installGlChamsHooks();
             } else {
                 std::lock_guard<std::mutex> lock(gGlShaderMutex);
-                gGlShaderNames.clear();
+                gGlShaderSeen.clear();
+                gGlShaderList.clear();
             }
             return;
     }
@@ -2989,11 +2997,11 @@ bool getFeatureBool(int feature) {
 
 std::string getGlShaders() {
     std::lock_guard<std::mutex> lock(gGlShaderMutex);
-    if (gGlShaderNames.empty()) {
-        return "(no shaders captured — enable GL dump shaders and open a game)";
+    if (gGlShaderList.empty()) {
+        return "";
     }
     std::string out;
-    for (const std::string &name : gGlShaderNames) {
+    for (const std::string &name : gGlShaderList) {
         out += name;
         out += '\n';
     }

@@ -113,6 +113,8 @@ public class Menu {
     LinearLayout mExpanded, mods, mCollapse;
     LinearLayout sideNav, contentColumn;
     LinearLayout[] categoryViews = new LinearLayout[6];
+    private Spinner glShaderSpinner;
+    private ArrayAdapter<String> glShaderAdapter;
     TextView[] navButtons = new TextView[6];
     String[] allFeatures;
     final String[] CATEGORIES = {"COMBAT", "VISUALS", "CHAMS", "WEAPONS", "MOVE", "PLAYER"};
@@ -185,9 +187,38 @@ public class Menu {
         }
     }
 
+    private java.util.List<String> getGlShaderItems() {
+        java.util.List<String> items = new java.util.ArrayList<>();
+        items.add("Auto");
+        try {
+            String raw = top.niunaijun.blackbox.core.NativeCore.getGlShaders();
+            if (raw != null && !raw.isEmpty()) {
+                for (String line : raw.split("\n")) {
+                    String n = line.trim();
+                    if (!n.isEmpty()) items.add(n);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return items;
+    }
+
+    private void refreshGlShaderSpinner() {
+        if (glShaderSpinner == null || glShaderAdapter == null) return;
+        int selected = glShaderSpinner.getSelectedItemPosition();
+        glShaderAdapter.clear();
+        glShaderAdapter.addAll(getGlShaderItems());
+        glShaderAdapter.notifyDataSetChanged();
+        if (selected < 0 || selected >= glShaderAdapter.getCount()) selected = 0;
+        glShaderSpinner.setSelection(selected);
+    }
+
     private void showGlShadersDialog() {
         try {
             String shaders = top.niunaijun.blackbox.core.NativeCore.getGlShaders();
+            if (shaders == null || shaders.isEmpty()) {
+                shaders = "(no shaders captured — enable GL dump shaders and open a game)";
+            }
             TextView tv = new TextView(getContext);
             tv.setText(shaders);
             tv.setTextColor(TEXT_COLOR_2);
@@ -476,6 +507,7 @@ rootFrame.addView(mRootContainer);
                         Button(mods, -100, "Force load menu");
                         Button(mods, -200, "Logs");
                         Button(mods, -300, "GL shaders");
+                        Button(mods, -301, "Refresh shaders");
                         showFeatureView(mods);
                         viewLoaded = true;
                     }
@@ -1125,6 +1157,10 @@ switch (zc02) {
                     case -300:
                         showGlShadersDialog();
                         return;
+                    case -301:
+                        refreshGlShaderSpinner();
+                        android.widget.Toast.makeText(getContext, "GL shaders updated", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
                 }
                 Preferences.changeFeatureInt(zc03, zc02, 0);
             }
@@ -1223,6 +1259,10 @@ Preferences.changeFeatureBool(zc60, zc02, zc34);
     private void Spinner(LinearLayout zc20, final int zc02, final String zc03, final String zc22) {
 Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
         final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
+        if (zc02 == 70) {
+            lists.clear();
+            lists.addAll(getGlShaderItems());
+        }
 
         // Create another LinearLayout as a workaround to use it as a background
         // to keep the down arrow symbol. No arrow symbol if setBackgroundColor set
@@ -1247,7 +1287,11 @@ Log.d(TAG, "spinner " + zc02 + " " + zc03 + " " + zc22);
         aa.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         //Setting the ArrayAdapter zc71 on the Spinner'
         spinner.setAdapter(aa);
-        spinner.setSelection(Preferences.loadPrefInt(zc03, zc02));
+        if (zc02 == 70) {
+            glShaderSpinner = spinner;
+            glShaderAdapter = aa;
+        }
+        spinner.setSelection(Math.min(Preferences.loadPrefInt(zc03, zc02), lists.size() - 1));
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parentView, View selectedItemView, int zc50, long id) {
@@ -1525,6 +1569,10 @@ Preferences.changeFeatureBool(zc03, zc02, isChecked);
     private void RadioButton(LinearLayout zc20, final int zc02, String zc03, final String zc22) {
 //Credit: LoraZalora
         final List<String> lists = new LinkedList<>(Arrays.asList(zc22.split(",")));
+        if (zc02 == 70) {
+            lists.clear();
+            lists.addAll(getGlShaderItems());
+        }
 
         LinearLayout card = new LinearLayout(getContext);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -1780,6 +1828,7 @@ activeCategory = zc12;
         }
         mods = target;
         showFeatureView(mods);
+        if (zc12 == 2) refreshGlShaderSpinner();
     }
 
     private void updateNavButtons() {
