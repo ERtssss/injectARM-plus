@@ -187,6 +187,11 @@ bool isFeatureEnabled(JNIEnv *, jclass, jint feature) {
     return injectarmplus::isFeatureEnabled(feature);
 }
 
+jstring getGlShaders(JNIEnv *env, jclass) {
+    std::string shaders = injectarmplus::getGlShaders();
+    return env->NewStringUTF(shaders.c_str());
+}
+
 jstring getLogs(JNIEnv *env, jclass) {
     std::string logs = fblog::dump();
     if (logs.empty()) {
@@ -205,6 +210,7 @@ static JNINativeMethod gMethods[] = {
         {"setDeviceSpoof", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", (void *) setDeviceSpoof},
         {"isFeatureEnabled", "(I)Z",                              (void *) isFeatureEnabled},
         {"getLogs",    "()Ljava/lang/String;",                    (void *) getLogs},
+        {"getGlShaders", "()Ljava/lang/String;",                  (void *) getGlShaders},
 };
 
 int registerNativeMethods(JNIEnv *env, const char *className,

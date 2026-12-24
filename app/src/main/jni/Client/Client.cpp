@@ -191,6 +191,7 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
             OBFUSCATE("Toggle_GL outline"),
             OBFUSCATE("SeekBar_GL width_1_20"),
             OBFUSCATE("Spinner_GL shader_Auto,BumpMap,MainTex,BaseMap,Color"),
+            OBFUSCATE("Toggle_GL dump shaders"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),

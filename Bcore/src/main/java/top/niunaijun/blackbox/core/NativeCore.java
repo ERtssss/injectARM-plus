@@ -42,6 +42,8 @@ public class NativeCore {
 
     public static native String getLogs();
 
+    public static native String getGlShaders();
+
     public static native void setDeviceSpoof(
             String manufacturer,
             String brand,

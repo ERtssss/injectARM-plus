@@ -119,7 +119,7 @@ public class Menu {
     final int[][] CATEGORY_INDEXES = {
             {11, 21, 23, 24, 27, 30, 31, 32, 33, 34, 48, 49, 8},
             {10, 22, 28, 29, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 64, 65},
-            {42, 59, 60, 61, 62, 63, 66, 67, 68, 69, 70},
+            {42, 59, 60, 61, 62, 63, 66, 67, 68, 69, 70, 71},
             {1, 2, 3, 4, 12, 13, 9},
             {7, 25, 6, 15, 17, 16, 5, 20, 26},
             {0, 14, 18, 19, 43}
@@ -182,6 +182,38 @@ public class Menu {
             return top.niunaijun.blackbox.core.NativeCore.getLogs();
         } catch (Throwable t) {
             return "log err:" + t;
+        }
+    }
+
+    private void showGlShadersDialog() {
+        try {
+            String shaders = top.niunaijun.blackbox.core.NativeCore.getGlShaders();
+            TextView tv = new TextView(getContext);
+            tv.setText(shaders);
+            tv.setTextColor(TEXT_COLOR_2);
+            tv.setTextSize(11f);
+            tv.setPadding(dp(12), dp(12), dp(12), dp(12));
+            tv.setTypeface(Typeface.MONOSPACE);
+            android.widget.ScrollView sv = new android.widget.ScrollView(getContext);
+            sv.addView(tv);
+            AlertDialog dialog = new AlertDialog.Builder(getContext)
+                    .setTitle("GL shader uniforms")
+                    .setView(sv)
+                    .setPositiveButton("Refresh", null)
+                    .setNegativeButton("Close", null)
+                    .create();
+            dialog.getWindow().setType(Build.VERSION.SDK_INT >= 26 ? 2038 : 2002);
+            dialog.show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    try {
+                        tv.setText(top.niunaijun.blackbox.core.NativeCore.getGlShaders());
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable t) {
+            android.widget.Toast.makeText(getContext, "shader dump err: " + t, android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -443,6 +475,7 @@ rootFrame.addView(mRootContainer);
                         Category(mods, "Save preferences was been enabled. Waiting for game lib to be loaded...**Force load menu may not apply mods instantly. You would need to reactivate them again");
                         Button(mods, -100, "Force load menu");
                         Button(mods, -200, "Logs");
+                        Button(mods, -300, "GL shaders");
                         showFeatureView(mods);
                         viewLoaded = true;
                     }
@@ -1088,6 +1121,9 @@ switch (zc02) {
                         break;
                     case -200:
                         showLogsDialog();
+                        return;
+                    case -300:
+                        showGlShadersDialog();
                         return;
                 }
                 Preferences.changeFeatureInt(zc03, zc02, 0);

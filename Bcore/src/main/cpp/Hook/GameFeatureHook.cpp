@@ -15,6 +15,8 @@
 #include <cstring>
 #include <mutex>
 #include <pthread.h>
+#include <set>
+#include <string>
 #include <unistd.h>
 #include <vector>
 
@@ -101,7 +103,8 @@ enum FeatureId {
     FeatureGlOutline = 68,
     FeatureGlWidth = 69,
     FeatureGlShader = 70,
-    FeatureCount = 71,
+    FeatureGlDumpShaders = 71,
+    FeatureCount = 72,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -230,6 +233,9 @@ std::atomic<bool> gGlOutline(false);
 std::atomic<int> gGlWidth(2);
 std::atomic<int> gGlShader(0);
 std::atomic<bool> gGlHooked(false);
+std::atomic<bool> gGlDumpShaders(false);
+static std::mutex gGlShaderMutex;
+static std::set<std::string> gGlShaderNames;
 
 static void (*orig_glDrawElements)(GLenum mode, GLsizei count, GLenum type, const void *indices) = nullptr;
 static void (*orig_glDrawArrays)(GLenum mode, GLint first, GLsizei count) = nullptr;
@@ -340,6 +346,16 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
 
 static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
     if (orig_glGetUniformLocation == nullptr) return -1;
+    if (gGlDumpShaders.load() && name != nullptr && name[0] != '\0') {
+        bool inserted = false;
+        {
+            std::lock_guard<std::mutex> lock(gGlShaderMutex);
+            inserted = gGlShaderNames.insert(std::string(name)).second;
+        }
+        if (inserted) {
+            FBLOG("GL shader uniform: %s", name);
+        }
+    }
     return orig_glGetUniformLocation(program, name);
 }
 
@@ -2907,6 +2923,15 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureGlShader:
             gGlShader.store(value);
             return;
+        case FeatureGlDumpShaders:
+            gGlDumpShaders.store(enabled);
+            if (enabled) {
+                installGlChamsHooks();
+            } else {
+                std::lock_guard<std::mutex> lock(gGlShaderMutex);
+                gGlShaderNames.clear();
+            }
+            return;
     }
 }
 
@@ -2957,8 +2982,22 @@ bool getFeatureBool(int feature) {
         case FeatureGlChams: return gGlChams.load();
         case FeatureGlWireframe: return gGlWireframe.load();
         case FeatureGlOutline: return gGlOutline.load();
+        case FeatureGlDumpShaders: return gGlDumpShaders.load();
         default: return false;
     }
+}
+
+std::string getGlShaders() {
+    std::lock_guard<std::mutex> lock(gGlShaderMutex);
+    if (gGlShaderNames.empty()) {
+        return "(no shaders captured — enable GL dump shaders and open a game)";
+    }
+    std::string out;
+    for (const std::string &name : gGlShaderNames) {
+        out += name;
+        out += '\n';
+    }
+    return out;
 }
 
 }  // namespace injectarmplus
