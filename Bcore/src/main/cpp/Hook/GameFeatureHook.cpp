@@ -114,7 +114,18 @@ enum FeatureId {
     FeatureGlAlpha = 77,
     FeatureGlRainbow = 78,
     FeatureGlPulse = 79,
-    FeatureCount = 80,
+    FeatureChamsStyle = 80,
+    FeatureChamsWallColor = 81,
+    FeatureChamsShowVisible = 82,
+    FeatureChamsShowWall = 83,
+    FeatureChamsGlow = 84,
+    FeatureChamsDistance = 85,
+    FeatureGlOutlineColor = 86,
+    FeatureGlOutlineWidth = 87,
+    FeatureGlNoDepth = 88,
+    FeatureGlRainbowSpeed = 89,
+    FeatureGlPulseSpeed = 90,
+    FeatureCount = 91,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -235,6 +246,12 @@ std::atomic<bool> gChamsRainbow(false);
 std::atomic<int> gChamsAlpha(100);
 std::atomic<float> gChamsColorR(0.0f); std::atomic<float> gChamsColorG(1.0f); std::atomic<float> gChamsColorB(1.0f);
 std::atomic<bool> gChamsTeammates(false);
+std::atomic<int> gChamsStyle(0);
+std::atomic<float> gChamsWallR(1.0f); std::atomic<float> gChamsWallG(0.0f); std::atomic<float> gChamsWallB(0.0f);
+std::atomic<bool> gChamsShowVisible(true);
+std::atomic<bool> gChamsShowWall(true);
+std::atomic<int> gChamsGlow(0);
+std::atomic<int> gChamsDistance(500);
 std::atomic<bool> gRainbowEsp(false);
 std::atomic<int> gRainbowSpeed(3);
 std::atomic<bool> gGlChams(false);
@@ -252,6 +269,11 @@ std::atomic<bool> gGlShowHidden(true);
 std::atomic<int> gGlAlpha(100);
 std::atomic<bool> gGlRainbow(false);
 std::atomic<bool> gGlPulse(false);
+std::atomic<float> gGlOutR(0.0f); std::atomic<float> gGlOutG(0.0f); std::atomic<float> gGlOutB(0.0f);
+std::atomic<int> gGlOutlineWidth(8);
+std::atomic<bool> gGlNoDepth(false);
+std::atomic<int> gGlRainbowSpeed(10);
+std::atomic<int> gGlPulseSpeed(10);
 static std::mutex gGlShaderMutex;
 static std::set<std::string> gGlShaderSeen;
 static std::vector<std::string> gGlShaderList;
@@ -315,8 +337,9 @@ static bool glChamsActive() {
 }
 
 static void glRainbow(float &r, float &g, float &b) {
+    int period = std::max(1, 20000 / std::max(1, gGlRainbowSpeed.load()));
     float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()).count() % 2000) / 2000.0f;
+            std::chrono::steady_clock::now().time_since_epoch()).count() % period) / static_cast<float>(period);
     float h = t * 6.0f; int i = (int)h; float f = h - i; float q = 1.0f - f;
     switch (i % 6) {
         case 0: r=1; g=f; b=0; break; case 1: r=q; g=1; b=0; break; case 2: r=0; g=1; b=f; break;
@@ -335,8 +358,10 @@ static void glPickColor(bool hidden, float &r, float &g, float &b, float &a) {
     }
     a = static_cast<float>(gGlAlpha.load()) / 100.0f;
     if (gGlPulse.load()) {
-        float pulse = 0.65f + 0.35f * (sinf(static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now().time_since_epoch()).count() % 1000) / 1000.0f * 6.2831853f) * 0.5f + 0.5f);
+        int period = std::max(1, 10000 / std::max(1, gGlPulseSpeed.load()));
+        float phase = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count() % period) / static_cast<float>(period);
+        float pulse = 0.65f + 0.35f * (sinf(phase * 6.2831853f) * 0.5f + 0.5f);
         a *= pulse;
     }
 }
@@ -363,7 +388,14 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
     if (!glCurrentProgramHasShader()) return;
 
     float width = static_cast<float>(gGlWidth.load() > 0 ? gGlWidth.load() : 2);
+    float outWidth = static_cast<float>(std::max(1, gGlOutlineWidth.load()));
+    float or_ = gGlOutR.load(), og_ = gGlOutG.load(), ob_ = gGlOutB.load();
     int modeSel = glEffectiveMode();
+    GLboolean depthWas = glIsEnabled(GL_DEPTH_TEST);
+    GLboolean cullWas = glIsEnabled(GL_CULL_FACE);
+    GLint cullMode = GL_BACK;
+    if (cullWas) glGetIntegerv(GL_CULL_FACE_MODE, &cullMode);
+    if (gGlNoDepth.load()) glDisable(GL_DEPTH_TEST);
 
     auto draw = [&]() {
         if (drawElements) {
@@ -401,10 +433,11 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
                 break;
             case 2:
                 glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
-                glBlendColor(0.0f, 0.0f, 0.0f, 1.0f);
-                draw();
+                glBlendColor(or_, og_, ob_, 1.0f);
+                drawLines(GL_LINES, outWidth + 6.0f);
                 glBlendColor(r, g, b, a);
-                drawLines(GL_LINES, width + 6.0f);
+                glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+                draw();
                 break;
             case 3:
                 glBlendFunc(GL_ONE, GL_ONE);
@@ -427,6 +460,24 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
                 glBlendColor(r, g, b, a);
                 drawLines(GL_LINE_LOOP, width + 2.0f);
                 break;
+            case 6:
+                glEnable(GL_CULL_FACE);
+                glCullFace(GL_FRONT);
+                glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+                glBlendColor(r, g, b, a);
+                draw();
+                glCullFace(cullWas ? static_cast<GLenum>(cullMode) : GL_BACK);
+                if (!cullWas) glDisable(GL_CULL_FACE);
+                break;
+            case 7:
+                glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
+                glBlendColor(or_, og_, ob_, 1.0f);
+                drawLines(GL_LINES, outWidth + 10.0f);
+                drawLines(GL_LINES, outWidth);
+                glBlendColor(r, g, b, a);
+                glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+                draw();
+                break;
             default:
                 glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
                 glBlendColor(r, g, b, a);
@@ -443,6 +494,9 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
     glDisable(GL_BLEND);
     glLineWidth(1.0f);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glCullFace(cullWas ? static_cast<GLenum>(cullMode) : GL_BACK);
+    if (!cullWas) glDisable(GL_CULL_FACE);
+    if (depthWas) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
 }
 
 static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
@@ -626,6 +680,8 @@ size_t fieldSkinOffset = 0x500;
 size_t fieldHeadOffset = 0x508;
 void *gHologramMaterial = nullptr;
 FeatureColor gHologramColor{0.0f, 0.0f, 0.0f, 0.0f};
+int gHologramStyle = -1;
+int gHologramGlow = -1;
 void *gPlayerScriptClass = nullptr;
 
 void *addrPlayerStart = nullptr;
@@ -1604,7 +1660,22 @@ void setMaterialInt(void *material, const char *name, int value) {
     materialSetInt(material, Il2CppString::Create(name), value, miMaterialSetInt);
 }
 
-void *createHologramMaterial(FeatureColor color) {
+static int effectiveChamsStyle() {
+    int style = gChamsStyle.load();
+    if (style == 0) return gChamsWalls.load() ? 2 : 1;
+    return std::max(1, std::min(5, style));
+}
+
+static bool chamsWithinDistance(void *target) {
+    int limit = gChamsDistance.load();
+    if (limit >= 500 || gLocalPlayer == nullptr || target == nullptr) return true;
+    Vec3 a = entityPosition(gLocalPlayer);
+    Vec3 b = entityPosition(target);
+    float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz <= static_cast<float>(limit * limit);
+}
+
+void *createHologramMaterial(FeatureColor color, int style, int glow) {
     if (shaderFind == nullptr || materialCtor == nullptr) {
         static std::atomic<int> missLog{0};
         if (missLog.fetch_add(1) == 0) {
@@ -1637,11 +1708,13 @@ void *createHologramMaterial(FeatureColor color) {
     if (materialSetColor != nullptr) {
         materialSetColor(material, Il2CppString::Create("_Color"), color, miMaterialSetColor);
     }
+    int zTest = (style == 2 || style == 3 || style == 4) ? 8 : 4;
+    int dstBlend = (style == 4 || glow > 0) ? 1 : 10;
     setMaterialInt(material, "_SrcBlend", 5);
-    setMaterialInt(material, "_DstBlend", 10);
+    setMaterialInt(material, "_DstBlend", dstBlend);
     setMaterialInt(material, "_ZWrite", 0);
     setMaterialInt(material, "_Cull", 0);
-    setMaterialInt(material, "_ZTest", gChamsWalls.load() ? 8 : 4);
+    setMaterialInt(material, "_ZTest", zTest);
     return material;
 }
 
@@ -1690,54 +1763,61 @@ void applyMaterialChams() {
     if (fieldSkinOffset == static_cast<size_t>(-1) && fieldHeadOffset == static_cast<size_t>(-1)) {
         return;
     }
-        auto makeChamsMat = [&](float r, float g, float b, float a, void *&mat, FeatureColor &cached) {
+    int style = effectiveChamsStyle();
+    int glow = std::max(0, std::min(100, gChamsGlow.load()));
+    float boost = 1.0f + static_cast<float>(glow) / 100.0f;
+
+    auto makeChamsMat = [&](float r, float g, float b, float a, int matStyle,
+                            void *&mat, FeatureColor &cached, int &cachedStyle, int &cachedGlow) {
+        r = std::min(1.0f, r * boost);
+        g = std::min(1.0f, g * boost);
+        b = std::min(1.0f, b * boost);
         FeatureColor color{r, g, b, a};
-        if (mat == nullptr || color.r != cached.r || color.g != cached.g || color.b != cached.b || color.a != cached.a) {
-            void *created = createHologramMaterial(color);
-            if (created != nullptr) { mat = created; cached = color; }
+        if (mat == nullptr || matStyle != cachedStyle || glow != cachedGlow ||
+            color.r != cached.r || color.g != cached.g || color.b != cached.b || color.a != cached.a) {
+            void *created = createHologramMaterial(color, matStyle, glow);
+            if (created != nullptr) { mat = created; cached = color; cachedStyle = matStyle; cachedGlow = glow; }
         }
         return mat;
     };
+
     float alpha = static_cast<float>(gChamsAlpha.load()) / 100.0f;
     float cr = gChamsColorR.load(), cg = gChamsColorG.load(), cb = gChamsColorB.load();
     if (gChamsRainbow.load()) {
-        float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() % 2000) / 2000.0f;
+        int period = std::max(1, 20000 / std::max(1, gGlRainbowSpeed.load()));
+        float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() % period) / static_cast<float>(period);
         float h = t * 6.0f; int i = (int)h; float f = h - i;
         float q = 1.0f - f;
         switch (i % 6) { case 0: cr=1;cg=f;cb=0; break; case 1: cr=q;cg=1;cb=0; break; case 2: cr=0;cg=1;cb=f; break; case 3: cr=0;cg=q;cb=1; break; case 4: cr=f;cg=0;cb=1; break; default: cr=1;cg=0;cb=q; break; }
     }
-    void *material = gHologramMaterial;
-    if (gChamsWalls.load()) {
-        material = makeChamsMat(cr, cg, cb, alpha, gHologramMaterial, gHologramColor);
-        if (material == nullptr) return;
-    }
-    void *visibleMaterial = material;
-    if (!gChamsWalls.load()) {
-        static void *visibleMat = nullptr;
-        static FeatureColor visibleColor{0.0f, 0.0f, 0.0f, 0.0f};
-        visibleMaterial = makeChamsMat(cr, cg, cb, alpha, visibleMat, visibleColor);
-        if (visibleMaterial != nullptr) {
-            setMaterialInt(visibleMaterial, "_ZTest", 4);
-        } else {
-            visibleMaterial = material;
-        }
-    }
+    if (style == 5) alpha *= 0.4f;
+
+    bool useWallColor = (style == 3 && gChamsShowWall.load()) || (style != 1 && style != 5 && !gChamsShowVisible.load() && gChamsShowWall.load());
+    float mr = useWallColor ? gChamsWallR.load() : cr;
+    float mg = useWallColor ? gChamsWallG.load() : cg;
+    float mb = useWallColor ? gChamsWallB.load() : cb;
+    int matStyle = useWallColor ? 3 : (style == 1 ? 1 : style);
+    void *material = makeChamsMat(mr, mg, mb, alpha, matStyle,
+                                  gHologramMaterial, gHologramColor, gHologramStyle, gHologramGlow);
+
     int applied = 0;
     for (void *player : gPlayerList) {
         if (player == nullptr || player == gLocalPlayer) continue;
         if (isPawnDead(player)) continue;
         if (!gChamsTeammates.load() && !isEnemy(player)) continue;
-        applyHologramToPlayer(player, visibleMaterial);
+        if (!chamsWithinDistance(player)) continue;
+        applyHologramToPlayer(player, material);
         ++applied;
     }
     for (void *entity : gEnemyEntities) {
-        applyHologramToPlayer(entity, visibleMaterial);
+        if (!chamsWithinDistance(entity)) continue;
+        applyHologramToPlayer(entity, material);
         ++applied;
     }
     static std::atomic<int> applyLog{0};
     int c = applyLog.fetch_add(1);
     if (c < 3 || (c % 600) == 0) {
-        FBLOG("chams applied=%d list=%zu enemies=%zu", applied, gPlayerList.size(), gEnemyEntities.size());
+        FBLOG("chams applied=%d list=%zu enemies=%zu style=%d", applied, gPlayerList.size(), gEnemyEntities.size(), style);
     }
 }
 
@@ -3013,6 +3093,12 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureChamsAlpha: gChamsAlpha.store(std::max(10, std::min(100, value))); gHologramMaterial = nullptr; return;
         case FeatureChamsColor: setColor(gChamsColorR, gChamsColorG, gChamsColorB, value); gHologramMaterial = nullptr; return;
         case FeatureChamsTeammates: gChamsTeammates.store(enabled); return;
+        case FeatureChamsStyle: gChamsStyle.store(std::max(0, std::min(5, value))); gHologramMaterial = nullptr; return;
+        case FeatureChamsWallColor: setColor(gChamsWallR, gChamsWallG, gChamsWallB, value); gHologramMaterial = nullptr; return;
+        case FeatureChamsShowVisible: gChamsShowVisible.store(enabled); gHologramMaterial = nullptr; return;
+        case FeatureChamsShowWall: gChamsShowWall.store(enabled); gHologramMaterial = nullptr; return;
+        case FeatureChamsGlow: gChamsGlow.store(std::max(0, std::min(100, value))); gHologramMaterial = nullptr; return;
+        case FeatureChamsDistance: gChamsDistance.store(std::max(1, std::min(500, value))); return;
         case FeatureRainbowEsp: gRainbowEsp.store(enabled); return;
         case FeatureRainbowSpeed: gRainbowSpeed.store(std::max(1, std::min(10, value))); return;
         case FeatureGlChams:
@@ -3046,7 +3132,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             }
             return;
         case FeatureGlStyle:
-            gGlMode.store(std::max(0, std::min(6, value)));
+            gGlMode.store(std::max(0, std::min(8, value)));
             if (value > 0) installGlChamsHooks();
             return;
         case FeatureGlShowVisible: gGlShowVisible.store(enabled); return;
@@ -3056,6 +3142,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureGlAlpha: gGlAlpha.store(std::max(10, std::min(100, value))); return;
         case FeatureGlRainbow: gGlRainbow.store(enabled); return;
         case FeatureGlPulse: gGlPulse.store(enabled); return;
+        case FeatureGlOutlineColor: setColor(gGlOutR, gGlOutG, gGlOutB, value); return;
+        case FeatureGlOutlineWidth: gGlOutlineWidth.store(std::max(1, std::min(20, value))); return;
+        case FeatureGlNoDepth: gGlNoDepth.store(enabled); return;
+        case FeatureGlRainbowSpeed: gGlRainbowSpeed.store(std::max(1, std::min(20, value))); return;
+        case FeatureGlPulseSpeed: gGlPulseSpeed.store(std::max(1, std::min(20, value))); return;
     }
 }
 
@@ -3111,6 +3202,9 @@ bool getFeatureBool(int feature) {
         case FeatureGlShowHidden: return gGlShowHidden.load();
         case FeatureGlRainbow: return gGlRainbow.load();
         case FeatureGlPulse: return gGlPulse.load();
+        case FeatureChamsShowVisible: return gChamsShowVisible.load();
+        case FeatureChamsShowWall: return gChamsShowWall.load();
+        case FeatureGlNoDepth: return gGlNoDepth.load();
         default: return false;
     }
 }

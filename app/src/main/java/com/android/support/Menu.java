@@ -132,7 +132,7 @@ public class Menu {
     final int[][] CATEGORY_INDEXES = {
             {11, 21, 23, 24, 27, 30, 31, 32, 33, 34, 48, 49, 8},
             {10, 22, 28, 29, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 64, 65},
-            {42, 59, 60, 61, 62, 63, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79},
+            {42, 59, 60, 61, 62, 63, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90},
             {1, 2, 3, 4, 12, 13, 9},
             {7, 25, 6, 15, 17, 16, 5, 20, 26},
             {0, 14, 18, 19, 43}
@@ -1024,7 +1024,9 @@ Preferences.changeFeatureBool(zc03, zc02, zc33);
 
     private void SeekBar(LinearLayout zc20, final int zc02, final String zc03, final int min, int max) {
 int loadedProg = Preferences.loadPrefInt(zc03, zc02);
-        int defaultProg = (zc02 == 77) ? 100 : min;
+        int defaultProg = min;
+        if (zc02 == 77 || zc02 == 85 || zc02 == 89 || zc02 == 90) defaultProg = 100;
+        else if (zc02 == 87) defaultProg = 8;
         int startProg = (loadedProg == 0) ? defaultProg : Math.max(min, Math.min(max, loadedProg));
         Preferences.changeFeatureInt(zc03, zc02, startProg);
         LinearLayout linearLayout = new LinearLayout(getContext);
@@ -1067,7 +1069,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
 
     private void ColorPicker(LinearLayout zc20, final int zc02, final String zc03) {
         int stored = Preferences.with(getContext).readInt(zc02);
-        int defColor = (zc02 == 76) ? 0xFF0000 : 0x00FFFF;
+        int defColor = (zc02 == 76 || zc02 == 81) ? 0xFF0000 : (zc02 == 86 ? 0x000000 : 0x00FFFF);
         final int initial = (stored != 0) ? (stored & 0xFFFFFF) : defColor;
         if (stored != 0) {
             Preferences.changeFeatureInt(zc03, zc02, stored);
@@ -1134,7 +1136,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
 
     private void showColorDialog(final int featureId, final String featureName, final View swatch, final TextView hexLabel) {
         int stored = Preferences.with(getContext).readInt(featureId);
-        int defColor = (featureId == 76) ? 0xFF0000 : 0x00FFFF;
+        int defColor = (featureId == 76 || featureId == 81) ? 0xFF0000 : (featureId == 86 ? 0x000000 : 0x00FFFF);
         int initial = (stored != 0) ? (stored & 0xFFFFFF) : defColor;
         final int[] rgb = {(initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF};
         final float[] hsv = new float[3];
