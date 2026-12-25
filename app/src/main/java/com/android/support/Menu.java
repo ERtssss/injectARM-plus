@@ -11,10 +11,14 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.Shader;
 import android.graphics.PorterDuff;
 import android.graphics.Typeface;
+import android.graphics.LinearGradient;
 import android.graphics.drawable.ClipDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -128,7 +132,7 @@ public class Menu {
     final int[][] CATEGORY_INDEXES = {
             {11, 21, 23, 24, 27, 30, 31, 32, 33, 34, 48, 49, 8},
             {10, 22, 28, 29, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 50, 51, 52, 53, 54, 55, 56, 57, 58, 64, 65},
-            {42, 59, 60, 61, 62, 63, 66, 67, 68, 69, 70, 71},
+            {42, 59, 60, 61, 62, 63, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79},
             {1, 2, 3, 4, 12, 13, 9},
             {7, 25, 6, 15, 17, 16, 5, 20, 26},
             {0, 14, 18, 19, 43}
@@ -1020,6 +1024,9 @@ Preferences.changeFeatureBool(zc03, zc02, zc33);
 
     private void SeekBar(LinearLayout zc20, final int zc02, final String zc03, final int min, int max) {
 int loadedProg = Preferences.loadPrefInt(zc03, zc02);
+        int defaultProg = (zc02 == 77) ? 100 : min;
+        int startProg = (loadedProg == 0) ? defaultProg : Math.max(min, Math.min(max, loadedProg));
+        Preferences.changeFeatureInt(zc03, zc02, startProg);
         LinearLayout linearLayout = new LinearLayout(getContext);
         linearLayout.setPadding(dp(12), dp(9), dp(12), dp(9));
         linearLayout.setOrientation(LinearLayout.VERTICAL);
@@ -1027,7 +1034,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
         linearLayout.setBackground(cardBackground());
 
         final TextView zc21 = new TextView(getContext);
-        zc21.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + ((loadedProg == 0) ? min : loadedProg) + "</font>"));
+        zc21.setText(Html.fromHtml(zc03 + ": <font color='#00D9FF'>" + startProg + "</font>"));
         zc21.setTextColor(TEXT_COLOR_2);
         zc21.setTextSize(13f);
 
@@ -1036,7 +1043,7 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
         seekBar.setMax(max);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             seekBar.setMin(min); //setMin for Oreo and above
-        seekBar.setProgress((loadedProg == 0) ? min : loadedProg);
+        seekBar.setProgress(startProg);
         styleSeekBar(seekBar);
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onStartTrackingTouch(SeekBar seekBar) {
@@ -1059,8 +1066,9 @@ int loadedProg = Preferences.loadPrefInt(zc03, zc02);
     }
 
     private void ColorPicker(LinearLayout zc20, final int zc02, final String zc03) {
-int stored = Preferences.with(getContext).readInt(zc02);
-        int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
+        int stored = Preferences.with(getContext).readInt(zc02);
+        int defColor = (zc02 == 76) ? 0xFF0000 : 0x00FFFF;
+        final int initial = (stored != 0) ? (stored & 0xFFFFFF) : defColor;
         if (stored != 0) {
             Preferences.changeFeatureInt(zc03, zc02, stored);
         }
@@ -1079,13 +1087,22 @@ int stored = Preferences.with(getContext).readInt(zc02);
         label.setEllipsize(TextUtils.TruncateAt.END);
         row.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
+        final TextView hexLabel = new TextView(getContext);
+        hexLabel.setText(String.format("#%02X%02X%02X", (initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF));
+        hexLabel.setTextColor(TEXT_MUTED);
+        hexLabel.setTextSize(10f);
+        hexLabel.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        LinearLayout.LayoutParams hexParams = new LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT);
+        hexParams.rightMargin = dp(8);
+        row.addView(hexLabel, hexParams);
+
         final View swatch = new View(getContext);
         swatch.setBackground(colorSwatch(initial));
-        row.addView(swatch, new LinearLayout.LayoutParams(dp(28), dp(28)));
+        row.addView(swatch, new LinearLayout.LayoutParams(dp(30), dp(30)));
 
         row.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-showColorDialog(zc02, zc03, swatch);
+                showColorDialog(zc02, zc03, swatch, hexLabel);
             }
         });
 
@@ -1115,10 +1132,13 @@ showColorDialog(zc02, zc03, swatch);
         }
     }
 
-    private void showColorDialog(final int featureId, final String featureName, final View swatch) {
+    private void showColorDialog(final int featureId, final String featureName, final View swatch, final TextView hexLabel) {
         int stored = Preferences.with(getContext).readInt(featureId);
-        int initial = (stored != 0) ? (stored & 0xFFFFFF) : 0x00FFFF;
+        int defColor = (featureId == 76) ? 0xFF0000 : 0x00FFFF;
+        int initial = (stored != 0) ? (stored & 0xFFFFFF) : defColor;
         final int[] rgb = {(initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF};
+        final float[] hsv = new float[3];
+        Color.colorToHSV(Color.rgb(rgb[0], rgb[1], rgb[2]), hsv);
 
         LinearLayout content = new LinearLayout(getContext);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -1127,25 +1147,35 @@ showColorDialog(zc02, zc03, swatch);
         final TextView preview = new TextView(getContext);
         preview.setGravity(Gravity.CENTER);
         preview.setTextColor(Color.WHITE);
-        preview.setTextSize(12f);
+        preview.setTextSize(13f);
         preview.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        content.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(58)));
+        content.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(56)));
+
+        final SvPickerView svView = new SvPickerView(getContext, dp(170));
+        LinearLayout.LayoutParams svParams = new LinearLayout.LayoutParams(MATCH_PARENT, dp(170));
+        svParams.topMargin = dp(12);
+        content.addView(svView, svParams);
+
+        final HuePickerView hueView = new HuePickerView(getContext, dp(22));
+        LinearLayout.LayoutParams hueParams = new LinearLayout.LayoutParams(MATCH_PARENT, dp(22));
+        hueParams.topMargin = dp(10);
+        content.addView(hueView, hueParams);
 
         final TextView hex = new TextView(getContext);
         hex.setTextColor(ACCENT_2);
         hex.setTextSize(12f);
         hex.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hex.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams hexParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-        hexParams.topMargin = dp(6);
-        content.addView(hex, hexParams);
+        LinearLayout.LayoutParams hexTextParams = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
+        hexTextParams.topMargin = dp(8);
+        content.addView(hex, hexTextParams);
 
         final TextView[] values = new TextView[3];
         LinearLayout presets = new LinearLayout(getContext);
         presets.setOrientation(LinearLayout.HORIZONTAL);
         presets.setGravity(Gravity.CENTER);
         presets.setPadding(0, dp(10), 0, dp(2));
-        int[] palette = {0xFF4B6FFF, 0xFF00D9FF, 0xFF59D6C4, 0xFFFFD84B, 0xFFFF6B6B, 0xFFFF4BA6};
+        int[] palette = {0xFF4B6FFF, 0xFF00D9FF, 0xFF59D6C4, 0xFFFFD84B, 0xFFFF6B6B, 0xFFFF4BA6, 0xFFA77BFF};
         for (int p : palette) {
             final int preset = p;
             View chip = new View(getContext);
@@ -1155,6 +1185,10 @@ showColorDialog(zc02, zc03, swatch);
                     rgb[0] = (preset >> 16) & 0xFF;
                     rgb[1] = (preset >> 8) & 0xFF;
                     rgb[2] = preset & 0xFF;
+                    Color.colorToHSV(Color.rgb(rgb[0], rgb[1], rgb[2]), hsv);
+                    svView.setHsv(hsv[0]);
+                    svView.setSatVal(hsv[1], hsv[2]);
+                    hueView.setHue(hsv[0]);
                     for (int i = 0; i < 3; i++) values[i].setText(String.valueOf(rgb[i]));
                     applyColorPreview(preview, hex, rgb);
                 }
@@ -1192,6 +1226,10 @@ showColorDialog(zc02, zc03, swatch);
                 public void onProgressChanged(SeekBar seekBar, int value, boolean fromUser) {
                     rgb[channel] = value;
                     values[channel].setText(String.valueOf(value));
+                    Color.colorToHSV(Color.rgb(rgb[0], rgb[1], rgb[2]), hsv);
+                    svView.setHsv(hsv[0]);
+                    svView.setSatVal(hsv[1], hsv[2]);
+                    hueView.setHue(hsv[0]);
                     applyColorPreview(preview, hex, rgb);
                 }
             });
@@ -1205,6 +1243,34 @@ showColorDialog(zc02, zc03, swatch);
             line.addView(values[i], new LinearLayout.LayoutParams(dp(32), WRAP_CONTENT));
             content.addView(line);
         }
+
+        svView.setOnColorChange(new SvPickerView.OnColorChange() {
+            public void onChange(float sat, float val) {
+                hsv[1] = sat;
+                hsv[2] = val;
+                int c = Color.HSVToColor(hsv);
+                rgb[0] = Color.red(c);
+                rgb[1] = Color.green(c);
+                rgb[2] = Color.blue(c);
+                for (int i = 0; i < 3; i++) values[i].setText(String.valueOf(rgb[i]));
+                applyColorPreview(preview, hex, rgb);
+            }
+        });
+        hueView.setOnHueChange(new HuePickerView.OnHueChange() {
+            public void onChange(float newHue) {
+                hsv[0] = newHue;
+                svView.setHsv(newHue);
+                int c = Color.HSVToColor(hsv);
+                rgb[0] = Color.red(c);
+                rgb[1] = Color.green(c);
+                rgb[2] = Color.blue(c);
+                for (int i = 0; i < 3; i++) values[i].setText(String.valueOf(rgb[i]));
+                applyColorPreview(preview, hex, rgb);
+            }
+        });
+        svView.setHsv(hsv[0]);
+        svView.setSatVal(hsv[1], hsv[2]);
+        hueView.setHue(hsv[0]);
         applyColorPreview(preview, hex, rgb);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(getContext);
@@ -1217,6 +1283,9 @@ showColorDialog(zc02, zc03, swatch);
                 if (swatch != null) {
                     swatch.setBackground(colorSwatch(packed));
                 }
+                if (hexLabel != null) {
+                    hexLabel.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
+                }
             }
         });
         builder.setNegativeButton("Cancel", null);
@@ -1226,6 +1295,102 @@ showColorDialog(zc02, zc03, swatch);
             dialog.show();
         } else {
             builder.show();
+        }
+    }
+
+    private static class SvPickerView extends View {
+        interface OnColorChange { void onChange(float sat, float val); }
+        private float hue, sat = 1f, val = 1f;
+        private final int handleRadius;
+        private OnColorChange listener;
+
+        SvPickerView(Context context, int sizePx) {
+            super(context);
+            handleRadius = Math.max(6, sizePx / 20);
+        }
+
+        void setOnColorChange(OnColorChange l) { listener = l; }
+        void setHsv(float h) { hue = h; invalidate(); }
+        void setSatVal(float s, float v) { sat = s; val = v; invalidate(); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float[] base = {hue, 1f, 1f};
+            canvas.drawColor(Color.HSVToColor(base));
+            p.setShader(new LinearGradient(0, 0, w, 0, Color.WHITE, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, p);
+            p.setShader(new LinearGradient(0, 0, 0, h, Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, p);
+            float cx = sat * w, cy = (1f - val) * h;
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(3f);
+            p.setColor(Color.BLACK);
+            canvas.drawCircle(cx, cy, handleRadius + 2f, p);
+            p.setColor(Color.WHITE);
+            p.setStrokeWidth(2f);
+            canvas.drawCircle(cx, cy, handleRadius, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.HSVToColor(new float[]{hue, sat, val}));
+            canvas.drawCircle(cx, cy, handleRadius - 2f, p);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return false;
+            sat = Math.max(0f, Math.min(1f, event.getX() / w));
+            val = Math.max(0f, Math.min(1f, 1f - event.getY() / h));
+            invalidate();
+            if (listener != null) listener.onChange(sat, val);
+            return true;
+        }
+    }
+
+    private static class HuePickerView extends View {
+        interface OnHueChange { void onChange(float hue); }
+        private float hue;
+        private final int handleRadius;
+        private OnHueChange listener;
+
+        HuePickerView(Context context, int sizePx) {
+            super(context);
+            handleRadius = Math.max(8, sizePx / 2);
+        }
+
+        void setOnHueChange(OnHueChange l) { listener = l; }
+        void setHue(float h) { hue = h; invalidate(); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            int[] colors = {0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000};
+            float[] stops = {0f, 1f / 6f, 2f / 6f, 3f / 6f, 4f / 6f, 5f / 6f, 1f};
+            p.setShader(new LinearGradient(0, 0, w, 0, colors, stops, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, p);
+            p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(3f);
+            p.setColor(Color.WHITE);
+            canvas.drawCircle((hue / 360f) * w, h / 2f, handleRadius, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.HSVToColor(new float[]{hue, 1f, 1f}));
+            canvas.drawCircle((hue / 360f) * w, h / 2f, handleRadius - 2f, p);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            int w = getWidth();
+            if (w <= 0) return false;
+            hue = Math.max(0f, Math.min(360f, (event.getX() / w) * 360f));
+            invalidate();
+            if (listener != null) listener.onChange(hue);
+            return true;
         }
     }
 

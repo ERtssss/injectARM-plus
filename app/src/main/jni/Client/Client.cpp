@@ -192,6 +192,14 @@ jobjectArray GetFeatureList(JNIEnv *env, jobject) {
             OBFUSCATE("SeekBar_GL width_1_20"),
             OBFUSCATE("Button_GL shader"),
             OBFUSCATE("Toggle_GL dump shaders_TRUE"),
+            OBFUSCATE("Spinner_GL style_Off,Flat,Wireframe,Outline,Glow,Filled+wire,Neon"),
+            OBFUSCATE("Toggle_GL show visible_TRUE"),
+            OBFUSCATE("Toggle_GL show behind walls_TRUE"),
+            OBFUSCATE("ColorPicker_GL visible color"),
+            OBFUSCATE("ColorPicker_GL hidden color"),
+            OBFUSCATE("SeekBar_GL alpha_10_100"),
+            OBFUSCATE("Toggle_GL rainbow"),
+            OBFUSCATE("Toggle_GL pulse"),
     };
     int count = static_cast<int>(sizeof(features) / sizeof(features[0]));
     jobjectArray result = env->NewObjectArray(count, env->FindClass(OBFUSCATE("java/lang/String")),

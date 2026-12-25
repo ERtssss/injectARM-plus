@@ -106,7 +106,15 @@ enum FeatureId {
     FeatureGlWidth = 69,
     FeatureGlShader = 70,
     FeatureGlDumpShaders = 71,
-    FeatureCount = 72,
+    FeatureGlStyle = 72,
+    FeatureGlShowVisible = 73,
+    FeatureGlShowHidden = 74,
+    FeatureGlVisColor = 75,
+    FeatureGlHidColor = 76,
+    FeatureGlAlpha = 77,
+    FeatureGlRainbow = 78,
+    FeatureGlPulse = 79,
+    FeatureCount = 80,
 };
 
 const uint64_t kHookPlayerStart = 1ULL << 0;
@@ -236,6 +244,14 @@ std::atomic<int> gGlWidth(2);
 std::atomic<int> gGlShader(0);
 std::atomic<bool> gGlHooked(false);
 std::atomic<bool> gGlDumpShaders(false);
+std::atomic<int> gGlMode(0);
+std::atomic<float> gGlVisR(0.0f); std::atomic<float> gGlVisG(1.0f); std::atomic<float> gGlVisB(1.0f);
+std::atomic<float> gGlHidR(1.0f); std::atomic<float> gGlHidG(0.0f); std::atomic<float> gGlHidB(0.0f);
+std::atomic<bool> gGlShowVisible(true);
+std::atomic<bool> gGlShowHidden(true);
+std::atomic<int> gGlAlpha(100);
+std::atomic<bool> gGlRainbow(false);
+std::atomic<bool> gGlPulse(false);
 static std::mutex gGlShaderMutex;
 static std::set<std::string> gGlShaderSeen;
 static std::vector<std::string> gGlShaderList;
@@ -285,23 +301,44 @@ static std::string glShaderName() {
     return gGlShaderList[pos];
 }
 
-static bool glChamsActive() {
-    return gGlChams.load() || gGlWireframe.load() || gGlOutline.load();
+static int glEffectiveMode() {
+    int mode = gGlMode.load();
+    if (mode > 0) return mode - 1;
+    if (gGlWireframe.load()) return 1;
+    if (gGlOutline.load()) return 2;
+    if (gGlChams.load()) return 0;
+    return -1;
 }
 
-static void glChamsColor(float &r, float &g, float &b, float &a) {
-    if (gChamsRainbow.load() || gRainbowEsp.load()) {
-        float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now().time_since_epoch()).count() % 2000) / 2000.0f;
-        float h = t * 6.0f; int i = (int)h; float f = h - i; float q = 1.0f - f;
-        switch (i % 6) {
-            case 0: r=1; g=f; b=0; break; case 1: r=q; g=1; b=0; break; case 2: r=0; g=1; b=f; break;
-            case 3: r=0; g=q; b=1; break; case 4: r=f; g=0; b=1; break; default: r=1; g=0; b=q; break;
-        }
-    } else {
-        r = gChamsColorR.load(); g = gChamsColorG.load(); b = gChamsColorB.load();
+static bool glChamsActive() {
+    return glEffectiveMode() >= 0;
+}
+
+static void glRainbow(float &r, float &g, float &b) {
+    float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count() % 2000) / 2000.0f;
+    float h = t * 6.0f; int i = (int)h; float f = h - i; float q = 1.0f - f;
+    switch (i % 6) {
+        case 0: r=1; g=f; b=0; break; case 1: r=q; g=1; b=0; break; case 2: r=0; g=1; b=f; break;
+        case 3: r=0; g=q; b=1; break; case 4: r=f; g=0; b=1; break; default: r=1; g=0; b=q; break;
     }
-    a = static_cast<float>(gChamsAlpha.load()) / 100.0f;
+}
+
+static void glPickColor(bool hidden, float &r, float &g, float &b, float &a) {
+    if (gGlRainbow.load() || gChamsRainbow.load() || gRainbowEsp.load()) {
+        glRainbow(r,g,b);
+        if (hidden) { float rr=r; r=b; b=rr; }
+    } else if (hidden) {
+        r = gGlHidR.load(); g = gGlHidG.load(); b = gGlHidB.load();
+    } else {
+        r = gGlVisR.load(); g = gGlVisG.load(); b = gGlVisB.load();
+    }
+    a = static_cast<float>(gGlAlpha.load()) / 100.0f;
+    if (gGlPulse.load()) {
+        float pulse = 0.65f + 0.35f * (sinf(static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count() % 1000) / 1000.0f * 6.2831853f) * 0.5f + 0.5f);
+        a *= pulse;
+    }
 }
 
 static bool glCurrentProgramHasShader() {
@@ -325,9 +362,8 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
     if (mode != GL_TRIANGLES || count < 500) return;
     if (!glCurrentProgramHasShader()) return;
 
-    float r = 0.0f, g = 1.0f, b = 1.0f, a = 1.0f;
-    glChamsColor(r, g, b, a);
     float width = static_cast<float>(gGlWidth.load() > 0 ? gGlWidth.load() : 2);
+    int modeSel = glEffectiveMode();
 
     auto draw = [&]() {
         if (drawElements) {
@@ -337,45 +373,76 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
         }
     };
 
-    if (gGlWireframe.load()) {
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glBlendColor(r, g, b, a);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glLineWidth(width);
-        if (gChamsWalls.load()) glDepthRangef(1.0f, 0.0f); else glDepthRangef(0.0f, 1.0f);
-        if (drawElements) {
-            if (orig_glDrawElements) orig_glDrawElements(GL_LINE_LOOP, count, type, indices);
+    auto drawPass = [&](bool hidden) {
+        float r=0,g=1,b=0,a=1;
+        glPickColor(hidden, r,g,b,a);
+        if (gChamsWalls.load()) {
+            glDepthRangef(hidden ? 1.0f : 0.0f, hidden ? 0.0f : 1.0f);
         } else {
-            if (orig_glDrawArrays) orig_glDrawArrays(GL_LINE_LOOP, first, count);
+            glDepthRangef(0.0f, 1.0f);
         }
-    } else if (gGlOutline.load()) {
         glEnable(GL_BLEND);
-        glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
-        if (gChamsWalls.load()) glDepthRangef(1.0f, 0.0f); else glDepthRangef(0.0f, 1.0f);
-        glLineWidth(width + 8.0f);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        glBlendColor(0.0f, 0.0f, 0.0f, 1.0f);
-        draw();
-        glBlendColor(r, g, b, a);
-        if (drawElements) {
-            if (orig_glDrawElements) orig_glDrawElements(GL_LINES, count, type, indices);
-        } else {
-            if (orig_glDrawArrays) orig_glDrawArrays(GL_LINES, first, count);
+
+        auto drawLines = [&](GLenum lineMode, float lw) {
+            glLineWidth(lw);
+            if (drawElements) {
+                if (orig_glDrawElements) orig_glDrawElements(lineMode, count, type, indices);
+            } else {
+                if (orig_glDrawArrays) orig_glDrawArrays(lineMode, first, count);
+            }
+        };
+
+        switch (modeSel) {
+            case 1:
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glBlendColor(r, g, b, a);
+                drawLines(GL_LINE_LOOP, width);
+                break;
+            case 2:
+                glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
+                glBlendColor(0.0f, 0.0f, 0.0f, 1.0f);
+                draw();
+                glBlendColor(r, g, b, a);
+                drawLines(GL_LINES, width + 6.0f);
+                break;
+            case 3:
+                glBlendFunc(GL_ONE, GL_ONE);
+                glBlendColor(r * a, g * a, b * a, 1.0f);
+                draw();
+                glBlendColor(r, g, b, a);
+                drawLines(GL_LINE_LOOP, width + 1.0f);
+                break;
+            case 4:
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glBlendColor(r, g, b, a);
+                draw();
+                glBlendColor(1.0f - r, 1.0f - g, 1.0f - b, std::min(1.0f, a + 0.2f));
+                drawLines(GL_LINE_LOOP, std::max(1.0f, width * 0.5f));
+                break;
+            case 5:
+                glBlendFunc(GL_ONE, GL_ONE);
+                glBlendColor(r * a * 0.5f, g * a * 0.5f, b * a * 0.5f, 1.0f);
+                draw();
+                glBlendColor(r, g, b, a);
+                drawLines(GL_LINE_LOOP, width + 2.0f);
+                break;
+            default:
+                glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+                glBlendColor(r, g, b, a);
+                draw();
+                break;
         }
-    } else if (gGlChams.load()) {
-        if (gChamsWalls.load()) glDepthRangef(1.0f, 0.0f); else glDepthRangef(0.0f, 1.0f);
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
-        glBlendColor(r, g, b, a);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-        draw();
-    }
+    };
+
+    if (gGlShowHidden.load()) drawPass(true);
+    if (gGlShowVisible.load()) drawPass(false);
 
     glDepthRangef(0.0f, 1.0f);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDisable(GL_BLEND);
     glLineWidth(1.0f);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
 static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
@@ -2978,6 +3045,17 @@ void applyFeatureChange(int feature, bool enabled, int value) {
                 }
             }
             return;
+        case FeatureGlStyle:
+            gGlMode.store(std::max(0, std::min(6, value)));
+            if (value > 0) installGlChamsHooks();
+            return;
+        case FeatureGlShowVisible: gGlShowVisible.store(enabled); return;
+        case FeatureGlShowHidden: gGlShowHidden.store(enabled); return;
+        case FeatureGlVisColor: setColor(gGlVisR, gGlVisG, gGlVisB, value); return;
+        case FeatureGlHidColor: setColor(gGlHidR, gGlHidG, gGlHidB, value); return;
+        case FeatureGlAlpha: gGlAlpha.store(std::max(10, std::min(100, value))); return;
+        case FeatureGlRainbow: gGlRainbow.store(enabled); return;
+        case FeatureGlPulse: gGlPulse.store(enabled); return;
     }
 }
 
@@ -3029,6 +3107,10 @@ bool getFeatureBool(int feature) {
         case FeatureGlWireframe: return gGlWireframe.load();
         case FeatureGlOutline: return gGlOutline.load();
         case FeatureGlDumpShaders: return gGlDumpShaders.load();
+        case FeatureGlShowVisible: return gGlShowVisible.load();
+        case FeatureGlShowHidden: return gGlShowHidden.load();
+        case FeatureGlRainbow: return gGlRainbow.load();
+        case FeatureGlPulse: return gGlPulse.load();
         default: return false;
     }
 }
