@@ -198,7 +198,15 @@ public class Menu {
         java.util.List<String> items = new java.util.ArrayList<>();
         items.add("Auto");
         try {
-            String raw = top.niunaijun.blackbox.core.NativeCore.getGlShaders();
+            String raw = null;
+            try {
+                raw = top.niunaijun.blackbox.core.NativeCore.getGlShaders();
+            } catch (Throwable t) {
+                Log.e(TAG, "getGlShaderItems native err", t);
+            }
+            if (raw == null || raw.isEmpty()) {
+                raw = readGlShaderFile();
+            }
             if (raw != null && !raw.isEmpty()) {
                 for (String line : raw.split("\n")) {
                     String n = line.trim();
@@ -209,6 +217,30 @@ public class Menu {
             Log.e(TAG, "getGlShaderItems err", t);
         }
         return items;
+    }
+
+    private String readGlShaderFile() {
+        try {
+            java.io.File[] candidates = new java.io.File[] {
+                new java.io.File(getContext.getCacheDir(), "gl_shaders.txt"),
+                new java.io.File("/data/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"),
+                new java.io.File("/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt")
+            };
+            for (java.io.File c : candidates) {
+                if (c == null || !c.exists()) continue;
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader(c));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String n = line.trim();
+                    if (!n.isEmpty()) sb.append(n).append("\n");
+                }
+                br.close();
+                if (sb.length() > 0) return sb.toString();
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
     }
 
     private int glShaderIndex(java.util.List<String> items) {
@@ -961,7 +993,9 @@ for (int i = 0; i < listFT.length; i++) {
 
         final IceSwitch switchR = new IceSwitch(getContext);
         switchR.setAccentColor(ACCENT);
-        switchR.setChecked(Preferences.loadPrefBool(zc03, zc02, swiOn), false);
+        boolean initial = Preferences.loadPrefBool(zc03, zc02, swiOn);
+        switchR.setChecked(initial, false);
+        Preferences.changeFeatureBool(zc03, zc02, initial);
         switchR.setOnCheckedChangeListener(new IceSwitch.OnCheckedChangeListener() {
             public void onCheckedChanged(IceSwitch zc11, boolean zc33) {
 Preferences.changeFeatureBool(zc03, zc02, zc33);

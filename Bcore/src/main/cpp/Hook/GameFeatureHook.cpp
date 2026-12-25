@@ -18,6 +18,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <fstream>
 #include <unistd.h>
 #include <vector>
 
@@ -238,6 +239,37 @@ std::atomic<bool> gGlDumpShaders(false);
 static std::mutex gGlShaderMutex;
 static std::set<std::string> gGlShaderSeen;
 static std::vector<std::string> gGlShaderList;
+static const char *kGlShaderDumpPaths[] = {
+    "/data/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt",
+    "/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"
+};
+
+static void saveGlShaderListLocked() {
+    for (const char *path : kGlShaderDumpPaths) {
+        std::ofstream f(path, std::ios::trunc);
+        if (!f.is_open()) continue;
+        for (const std::string &name : gGlShaderList) {
+            f << name << '\n';
+        }
+        f.close();
+    }
+}
+
+static void loadGlShaderListLocked() {
+    if (!gGlShaderList.empty()) return;
+    for (const char *path : kGlShaderDumpPaths) {
+        std::ifstream f(path);
+        if (!f.is_open()) continue;
+        std::string line;
+        while (std::getline(f, line)) {
+            if (line.empty()) continue;
+            if (gGlShaderSeen.insert(line).second) {
+                gGlShaderList.push_back(line);
+            }
+        }
+        if (!gGlShaderList.empty()) break;
+    }
+}
 
 static void (*orig_glDrawElements)(GLenum mode, GLsizei count, GLenum type, const void *indices) = nullptr;
 static void (*orig_glDrawArrays)(GLenum mode, GLint first, GLsizei count) = nullptr;
@@ -349,6 +381,7 @@ static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
     if (orig_glGetUniformLocation == nullptr) return -1;
     if (gGlDumpShaders.load() && name != nullptr && name[0] != '\0') {
         bool inserted = false;
+        bool addedToList = false;
         {
             std::lock_guard<std::mutex> lock(gGlShaderMutex);
             std::string uniform(name);
@@ -357,10 +390,12 @@ static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
                 uniform.size() > 3 && uniform.compare(uniform.size() - 3, 3, "_ST") != 0 &&
                 uniform.compare(0, 13, "_WorldSpace") != 0) {
                 gGlShaderList.push_back(uniform);
+                addedToList = true;
+                saveGlShaderListLocked();
             }
         }
         if (inserted) {
-            FBLOG("GL shader uniform: %s", name);
+            FBLOG("GL shader uniform: %s%s", name, addedToList ? " [list]" : "");
         }
     }
     return orig_glGetUniformLocation(program, name);
@@ -2934,6 +2969,12 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             gGlDumpShaders.store(enabled);
             if (enabled) {
                 installGlChamsHooks();
+                {
+                    std::lock_guard<std::mutex> lock(gGlShaderMutex);
+                    loadGlShaderListLocked();
+                    FBLOG("GL shader list count=%zu dump=%d", gGlShaderList.size(), gGlDumpShaders.load() ? 1 : 0);
+                    if (!gGlShaderList.empty()) FBLOG("GL shader first=%s", gGlShaderList.front().c_str());
+                }
             }
             return;
     }
@@ -2994,6 +3035,7 @@ bool getFeatureBool(int feature) {
 std::string getGlShaders() {
     std::lock_guard<std::mutex> lock(gGlShaderMutex);
     static size_t lastLogged = static_cast<size_t>(-1);
+    loadGlShaderListLocked();
     if (gGlShaderList.size() != lastLogged) {
         lastLogged = gGlShaderList.size();
         FBLOG("GL shader list count=%zu dump=%d", lastLogged, gGlDumpShaders.load() ? 1 : 0);
