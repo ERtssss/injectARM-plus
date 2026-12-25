@@ -241,7 +241,8 @@ static std::set<std::string> gGlShaderSeen;
 static std::vector<std::string> gGlShaderList;
 static const char *kGlShaderDumpPaths[] = {
     "/data/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt",
-    "/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"
+    "/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt",
+    "/storage/emulated/0/Download/injectarm_gl_shaders.txt"
 };
 
 static void saveGlShaderListLocked() {

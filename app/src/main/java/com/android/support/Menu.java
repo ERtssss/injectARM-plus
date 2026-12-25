@@ -224,7 +224,8 @@ public class Menu {
             java.io.File[] candidates = new java.io.File[] {
                 new java.io.File(getContext.getCacheDir(), "gl_shaders.txt"),
                 new java.io.File("/data/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"),
-                new java.io.File("/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt")
+                new java.io.File("/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"),
+                new java.io.File("/storage/emulated/0/Download/injectarm_gl_shaders.txt")
             };
             for (java.io.File c : candidates) {
                 if (c == null || !c.exists()) continue;
