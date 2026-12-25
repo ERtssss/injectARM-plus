@@ -323,9 +323,9 @@ static std::string glShaderName() {
     return gGlShaderList[pos];
 }
 
-static int glEffectiveMode() {
-    int mode = gGlMode.load();
-    if (mode > 0) return mode - 1;
+static int glEffectiveStyle() {
+    int style = gGlMode.load();
+    if (style > 0) return style - 1;
     if (gGlWireframe.load()) return 1;
     if (gGlOutline.load()) return 2;
     if (gGlChams.load()) return 0;
@@ -333,38 +333,88 @@ static int glEffectiveMode() {
 }
 
 static bool glChamsActive() {
-    return glEffectiveMode() >= 0;
+    return glEffectiveStyle() >= 0;
 }
 
-static void glRainbow(float &r, float &g, float &b) {
-    int period = std::max(1, 20000 / std::max(1, gGlRainbowSpeed.load()));
-    float t = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now().time_since_epoch()).count() % period) / static_cast<float>(period);
-    float h = t * 6.0f; int i = (int)h; float f = h - i; float q = 1.0f - f;
+static float glTimeSeconds() {
+    return static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count()) / 1000.0f;
+}
+
+static void glHueToRgb(float hue, float &r, float &g, float &b) {
+    float h = std::fmod(hue, 360.0f) / 60.0f;
+    int i = static_cast<int>(h);
+    float f = h - i;
+    float q = 1.0f - f;
     switch (i % 6) {
-        case 0: r=1; g=f; b=0; break; case 1: r=q; g=1; b=0; break; case 2: r=0; g=1; b=f; break;
-        case 3: r=0; g=q; b=1; break; case 4: r=f; g=0; b=1; break; default: r=1; g=0; b=q; break;
+        case 0: r = 1; g = f; b = 0; break;
+        case 1: r = q; g = 1; b = 0; break;
+        case 2: r = 0; g = 1; b = f; break;
+        case 3: r = 0; g = q; b = 1; break;
+        case 4: r = f; g = 0; b = 1; break;
+        default: r = 1; g = 0; b = q; break;
     }
 }
 
 static void glPickColor(bool hidden, float &r, float &g, float &b, float &a) {
     if (gGlRainbow.load() || gChamsRainbow.load() || gRainbowEsp.load()) {
-        glRainbow(r,g,b);
-        if (hidden) { float rr=r; r=b; b=rr; }
+        int periodMs = std::max(1, 20000 / std::max(1, gGlRainbowSpeed.load()));
+        float hue = std::fmod(glTimeSeconds() * 1000.0f, static_cast<float>(periodMs)) / static_cast<float>(periodMs) * 360.0f;
+        glHueToRgb(hue, r, g, b);
+        if (hidden) {
+            float rr = r; r = b; b = rr;
+        }
     } else if (hidden) {
         r = gGlHidR.load(); g = gGlHidG.load(); b = gGlHidB.load();
     } else {
         r = gGlVisR.load(); g = gGlVisG.load(); b = gGlVisB.load();
     }
-    a = static_cast<float>(gGlAlpha.load()) / 100.0f;
+    a = static_cast<float>(std::max(10, std::min(100, gGlAlpha.load()))) / 100.0f;
     if (gGlPulse.load()) {
-        int period = std::max(1, 10000 / std::max(1, gGlPulseSpeed.load()));
-        float phase = static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now().time_since_epoch()).count() % period) / static_cast<float>(period);
-        float pulse = 0.65f + 0.35f * (sinf(phase * 6.2831853f) * 0.5f + 0.5f);
-        a *= pulse;
+        int periodMs = std::max(1, 10000 / std::max(1, gGlPulseSpeed.load()));
+        float phase = std::fmod(glTimeSeconds() * 1000.0f, static_cast<float>(periodMs)) / static_cast<float>(periodMs);
+        a *= 0.6f + 0.4f * (0.5f + 0.5f * sinf(phase * 6.2831853f));
     }
 }
+
+struct GlStateGuard {
+    GLboolean blend, depthTest, cull, colorMask[4];
+    GLint blendSrc, blendDst, blendSrcA, blendDstA, cullMode, depthFunc;
+    GLfloat lineWidth, blendColor[4];
+
+    GlStateGuard() {
+        blend = glIsEnabled(GL_BLEND);
+        depthTest = glIsEnabled(GL_DEPTH_TEST);
+        cull = glIsEnabled(GL_CULL_FACE);
+        glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+        glGetIntegerv(GL_BLEND_SRC_RGB, &blendSrc);
+        glGetIntegerv(GL_BLEND_DST_RGB, &blendDst);
+        glGetIntegerv(GL_BLEND_SRC_ALPHA, &blendSrcA);
+        glGetIntegerv(GL_BLEND_DST_ALPHA, &blendDstA);
+        glGetIntegerv(GL_CULL_FACE_MODE, &cullMode);
+        glGetIntegerv(GL_DEPTH_FUNC, &depthFunc);
+        glGetFloatv(GL_LINE_WIDTH, &lineWidth);
+        glGetFloatv(GL_DEPTH_RANGE, depthNearArray);
+        glGetFloatv(GL_BLEND_COLOR, blendColor);
+    }
+
+    void restore() {
+        glDepthRangef(depthNearArray[0], depthNearArray[1]);
+        glBlendColor(blendColor[0], blendColor[1], blendColor[2], blendColor[3]);
+        glBlendFuncSeparate(static_cast<GLenum>(blendSrc), static_cast<GLenum>(blendDst),
+                            static_cast<GLenum>(blendSrcA), static_cast<GLenum>(blendDstA));
+        glLineWidth(lineWidth);
+        glDepthFunc(static_cast<GLenum>(depthFunc));
+        glCullFace(static_cast<GLenum>(cullMode));
+        glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
+        if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+        if (depthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+        if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+    }
+
+private:
+    GLfloat depthNearArray[2];
+};
 
 static bool glCurrentProgramHasShader() {
     if (orig_glGetUniformLocation == nullptr) return false;
@@ -387,14 +437,14 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
     if (mode != GL_TRIANGLES || count < 500) return;
     if (!glCurrentProgramHasShader()) return;
 
-    float width = static_cast<float>(gGlWidth.load() > 0 ? gGlWidth.load() : 2);
+    int style = glEffectiveStyle();
+    float width = static_cast<float>(std::max(1, gGlWidth.load()));
     float outWidth = static_cast<float>(std::max(1, gGlOutlineWidth.load()));
     float or_ = gGlOutR.load(), og_ = gGlOutG.load(), ob_ = gGlOutB.load();
-    int modeSel = glEffectiveMode();
-    GLboolean depthWas = glIsEnabled(GL_DEPTH_TEST);
-    GLboolean cullWas = glIsEnabled(GL_CULL_FACE);
-    GLint cullMode = GL_BACK;
-    if (cullWas) glGetIntegerv(GL_CULL_FACE_MODE, &cullMode);
+
+    GlStateGuard state;
+    glEnable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     if (gGlNoDepth.load()) glDisable(GL_DEPTH_TEST);
 
     auto draw = [&]() {
@@ -404,28 +454,22 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
             if (orig_glDrawArrays) orig_glDrawArrays(mode, first, count);
         }
     };
+    auto drawLines = [&](GLenum lineMode, float lw) {
+        glLineWidth(lw);
+        if (drawElements) {
+            if (orig_glDrawElements) orig_glDrawElements(lineMode, count, type, indices);
+        } else {
+            if (orig_glDrawArrays) orig_glDrawArrays(lineMode, first, count);
+        }
+    };
 
     auto drawPass = [&](bool hidden) {
-        float r=0,g=1,b=0,a=1;
-        glPickColor(hidden, r,g,b,a);
-        if (gChamsWalls.load()) {
-            glDepthRangef(hidden ? 1.0f : 0.0f, hidden ? 0.0f : 1.0f);
-        } else {
-            glDepthRangef(0.0f, 1.0f);
-        }
-        glEnable(GL_BLEND);
-        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        float r = 0, g = 1, b = 0, a = 1;
+        glPickColor(hidden, r, g, b, a);
+        glDepthRangef(gChamsWalls.load() ? (hidden ? 1.0f : 0.0f) : 0.0f,
+                      gChamsWalls.load() ? (hidden ? 0.0f : 1.0f) : 1.0f);
 
-        auto drawLines = [&](GLenum lineMode, float lw) {
-            glLineWidth(lw);
-            if (drawElements) {
-                if (orig_glDrawElements) orig_glDrawElements(lineMode, count, type, indices);
-            } else {
-                if (orig_glDrawArrays) orig_glDrawArrays(lineMode, first, count);
-            }
-        };
-
-        switch (modeSel) {
+        switch (style) {
             case 1:
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
                 glBlendColor(r, g, b, a);
@@ -435,8 +479,8 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
                 glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
                 glBlendColor(or_, og_, ob_, 1.0f);
                 drawLines(GL_LINES, outWidth + 6.0f);
-                glBlendColor(r, g, b, a);
                 glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+                glBlendColor(r, g, b, a);
                 draw();
                 break;
             case 3:
@@ -466,16 +510,16 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
                 glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
                 glBlendColor(r, g, b, a);
                 draw();
-                glCullFace(cullWas ? static_cast<GLenum>(cullMode) : GL_BACK);
-                if (!cullWas) glDisable(GL_CULL_FACE);
+                glCullFace(static_cast<GLenum>(state.cullMode));
+                if (!state.cull) glDisable(GL_CULL_FACE);
                 break;
             case 7:
                 glBlendFuncSeparate(GL_CONSTANT_COLOR, GL_CONSTANT_ALPHA, GL_ONE, GL_ZERO);
                 glBlendColor(or_, og_, ob_, 1.0f);
                 drawLines(GL_LINES, outWidth + 10.0f);
                 drawLines(GL_LINES, outWidth);
-                glBlendColor(r, g, b, a);
                 glBlendFunc(GL_CONSTANT_ALPHA, GL_CONSTANT_COLOR);
+                glBlendColor(r, g, b, a);
                 draw();
                 break;
             default:
@@ -488,15 +532,7 @@ static void applyGlChamsCommon(GLenum mode, GLsizei count, bool drawElements, GL
 
     if (gGlShowHidden.load()) drawPass(true);
     if (gGlShowVisible.load()) drawPass(false);
-
-    glDepthRangef(0.0f, 1.0f);
-    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    glDisable(GL_BLEND);
-    glLineWidth(1.0f);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glCullFace(cullWas ? static_cast<GLenum>(cullMode) : GL_BACK);
-    if (!cullWas) glDisable(GL_CULL_FACE);
-    if (depthWas) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    state.restore();
 }
 
 static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
@@ -1792,12 +1828,13 @@ void applyMaterialChams() {
     }
     if (style == 5) alpha *= 0.4f;
 
-    bool useWallColor = (style == 3 && gChamsShowWall.load()) || (style != 1 && style != 5 && !gChamsShowVisible.load() && gChamsShowWall.load());
-    float mr = useWallColor ? gChamsWallR.load() : cr;
-    float mg = useWallColor ? gChamsWallG.load() : cg;
-    float mb = useWallColor ? gChamsWallB.load() : cb;
-    int matStyle = useWallColor ? 3 : (style == 1 ? 1 : style);
-    void *material = makeChamsMat(mr, mg, mb, alpha, matStyle,
+    bool visibleOnly = (style == 1 || style == 5);
+    if (visibleOnly && !gChamsShowVisible.load()) return;
+    if (!visibleOnly && !gChamsShowWall.load()) return;
+    float mr = (style == 3) ? gChamsWallR.load() : cr;
+    float mg = (style == 3) ? gChamsWallG.load() : cg;
+    float mb = (style == 3) ? gChamsWallB.load() : cb;
+    void *material = makeChamsMat(mr, mg, mb, alpha, style,
                                   gHologramMaterial, gHologramColor, gHologramStyle, gHologramGlow);
 
     int applied = 0;
