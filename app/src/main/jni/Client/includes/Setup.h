@@ -70,10 +70,7 @@ void CheckOverlayPermission(JNIEnv *env, jclass, jobject ctx) {
     startService(env, ctx);
 }
 
-void Init(JNIEnv *env, jobject, jobject ctx, jobject title, jobject subtitle) {
-    setText(env, title, OBFUSCATE("<b>injectARM+ Mod Menu</b>"));
-    setText(env, subtitle, OBFUSCATE("<b><font color='green'>injectARM+</font> | Blacks BlackBox core</b>"));
-    Toast(env, ctx, OBFUSCATE("injectARM+ connected"), 0);
+void Init(JNIEnv *, jobject, jobject, jobject, jobject) {
     initValid = true;
 }
 

@@ -41,12 +41,9 @@ public class Preferences {
     }
 
     public static int loadPrefInt(String featureName, int featureNum) {
-        if (loadPref) {
-            int i = Preferences.with(context).readInt(featureNum);
-            Changes(context, featureNum, featureName, i, false, null);
-            return i;
-        }
-        return 0;
+        int i = Preferences.with(context).readInt(featureNum);
+        Changes(context, featureNum, featureName, i, false, null);
+        return i;
     }
 
     public static long loadPrefLong(String featureName, int featureNum) {
@@ -73,12 +70,9 @@ public class Preferences {
         if (featureNum == -3) {
             isExpanded = bool;
         }
-        if (loadPref || featureNum < 0) {
-            bDef = bool;
-        }
 
-        Changes(context, featureNum, featureName, 0, bDef, null);
-        return bDef;
+        Changes(context, featureNum, featureName, 0, bool, null);
+        return bool;
     }
 
     public static String loadPrefString(String featureName, int featureNum) {
