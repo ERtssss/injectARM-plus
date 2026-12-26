@@ -85,7 +85,7 @@ public class Menu {
     private final Context ctx;
     private FrameLayout rootFrame;
     private RelativeLayout mRootContainer;
-    private View mExpandedContainer;
+    private FrameLayout mExpandedContainer;
     private LinearLayout mExpanded;
     private TextView openButton;
     private TextView statusBadge;
@@ -93,6 +93,7 @@ public class Menu {
     private ScrollView scrollView;
     private LinearLayout contentColumn;
     private final TextView[] navButtons = new TextView[CATEGORIES.length];
+    private String[] allFeatures;
     private TextView glShaderValue;
     private final Handler handler = new Handler();
     private final Runnable shaderRefreshRunnable = new Runnable() {
@@ -435,10 +436,28 @@ public class Menu {
     }
 
     private int defaultSeek(int id, int min, int max) {
-        if (id == 77 || id == 85) return max;
-        if (id == 89 || id == 90) return Math.min(max, 10);
-        if (id == 87) return Math.min(max, 8);
-        return min;
+        switch (id) {
+            case 7: case 8: case 9:
+                return Math.min(max, 10);
+            case 17: case 24: case 49: case 53: case 58: case 84:
+                return min;
+            case 22: case 23: case 26: case 33: case 61: case 77: case 85:
+                return max;
+            case 25:
+                return Math.min(max, 3);
+            case 34: case 41:
+                return Math.min(max, 150);
+            case 65:
+                return Math.min(max, 3);
+            case 69:
+                return Math.min(max, 2);
+            case 87:
+                return Math.min(max, 8);
+            case 89: case 90:
+                return Math.min(max, 10);
+            default:
+                return min;
+        }
     }
 
     private void addSpinner(final int id, final String name, final String optionsRaw) {
@@ -1026,7 +1045,7 @@ public class Menu {
             float d = getResources().getDisplayMetrics().density;
             thumb.setShadowLayer(2 * d, 0, 1 * d, Color.parseColor("#33000000"));
             thumb.setColor(Color.WHITE);
-            canvas.drawCircle(cx, r, r - dp(2), thumb);
+            canvas.drawCircle(cx, r, r - 2 * getResources().getDisplayMetrics().density, thumb);
             thumb.setShadowLayer(0, 0, 0, 0);
         }
 
@@ -1074,11 +1093,11 @@ public class Menu {
         @Override
         protected void onDraw(Canvas canvas) {
             int w = getWidth();
-            int r = w / 2f;
+            float r = w / 2f;
             float ringWidth = w * 0.13f;
             float boxInset = ringWidth + w * 0.04f;
             float boxSize = w - 2 * boxInset;
-            float pure = Color.HSVToColor(new float[]{hue, 1f, 1f});
+            int pure = Color.HSVToColor(new float[]{hue, 1f, 1f});
 
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(ringWidth);

@@ -18,6 +18,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <unordered_map>
 #include <fstream>
 #include <unistd.h>
 #include <vector>
@@ -184,25 +185,18 @@ std::atomic<bool> gAlwaysSilenced(false);
 std::atomic<bool> gAutoRespawn(false);
 std::atomic<bool> gFlyHack(false);
 std::atomic<bool> gClimbJumping(false);
-std::atomic<bool> gSpinBot(false); /*unused*/
-std::atomic<bool> gGiantEnemy(false); /*unused*/
 std::atomic<bool> gAntiCheatBypass(false);
 std::atomic<bool> gUnlockedSkins(false);
-std::atomic<bool> gTeleKill(false); /*unused*/
 std::atomic<bool> gUnderground(false);
 std::atomic<bool> gAutoFireAim(false);
-std::atomic<bool> gKillfeedSpoofer(false); /*unused*/
-std::atomic<bool> gTeleportPlayer(false); /*unused*/
 std::atomic<float> gSpeedMultiplier(1.0f);
 std::atomic<float> gDamageMultiplier(1.0f);
 std::atomic<float> gWeaponDamageMultiplier(1.0f);
 std::atomic<float> gFlySpeed(0.0f);
-std::atomic<float> gSpinSpeed(5.0f); /*unused*/
-std::atomic<float> gGiantSize(2.0f); /*unused*/
 std::atomic<float> gEspDistance(500.0f);
 std::atomic<float> gAimDistance(500.0f);
 std::atomic<float> gAutoFireDelay(0.1f);
-std::atomic<float> gJumpMultiplier(2.5f);
+std::atomic<float> gJumpMultiplier(3.0f);
 std::atomic<float> gUndergroundDepth(30.0f);
 std::atomic<int> gAimBone(0);
 std::atomic<bool> gEspLine(true);
@@ -220,7 +214,6 @@ std::atomic<bool> gEspDistanceText(true);
 std::atomic<bool> gEspRadar(false);
 std::atomic<float> gRadarRange(100.0f);
 std::atomic<bool> gChams(false);
-std::atomic<bool> gBlackSky(false); /*unused*/
 std::atomic<bool> gDeviceSpoof(false);
 std::atomic<bool> gEspArrows(false);
 std::atomic<bool> gEspOutline(false);
@@ -260,7 +253,7 @@ std::atomic<bool> gGlOutline(false);
 std::atomic<int> gGlWidth(2);
 std::atomic<int> gGlShader(0);
 std::atomic<bool> gGlHooked(false);
-std::atomic<bool> gGlDumpShaders(false);
+std::atomic<bool> gGlDumpShaders(true);
 std::atomic<int> gGlMode(0);
 std::atomic<float> gGlVisR(0.0f); std::atomic<float> gGlVisG(1.0f); std::atomic<float> gGlVisB(1.0f);
 std::atomic<float> gGlHidR(1.0f); std::atomic<float> gGlHidG(0.0f); std::atomic<float> gGlHidB(0.0f);
@@ -546,7 +539,7 @@ static GLint hooked_glGetUniformLocation(GLuint program, const char *name) {
             inserted = gGlShaderSeen.insert(uniform).second;
             if (inserted && uniform[0] == '_' && uniform.find('[') == std::string::npos &&
                 uniform.size() > 3 && uniform.compare(uniform.size() - 3, 3, "_ST") != 0 &&
-                uniform.compare(0, 13, "_WorldSpace") != 0) {
+                uniform.compare(0, 11, "_WorldSpace") != 0) {
                 gGlShaderList.push_back(uniform);
                 addedToList = true;
                 saveGlShaderListLocked();
@@ -572,7 +565,7 @@ static void hooked_glDrawArrays(GLenum mode, GLint first, GLsizei count) {
 }
 
 static void installGlChamsHooks() {
-    if (gGlHooked.exchange(true)) return;
+    if (gGlHooked.load()) return;
     void *handle = dlopen("libGLESv2.so", RTLD_NOW);
     if (handle == nullptr) handle = dlopen("libGLESv2.so", RTLD_LAZY);
     if (handle == nullptr) {
@@ -582,18 +575,23 @@ static void installGlChamsHooks() {
     void *pGetUniform = dlsym(handle, "glGetUniformLocation");
     void *pDrawElements = dlsym(handle, "glDrawElements");
     void *pDrawArrays = dlsym(handle, "glDrawArrays");
+    bool ok = true;
     if (pGetUniform != nullptr) {
-        DobbyHook(pGetUniform, reinterpret_cast<void *>(hooked_glGetUniformLocation), reinterpret_cast<void **>(&orig_glGetUniformLocation));
+        ok &= DobbyHook(pGetUniform, reinterpret_cast<void *>(hooked_glGetUniformLocation),
+                        reinterpret_cast<void **>(&orig_glGetUniformLocation)) == 0;
     }
     if (pDrawElements != nullptr) {
-        DobbyHook(pDrawElements, reinterpret_cast<void *>(hooked_glDrawElements), reinterpret_cast<void **>(&orig_glDrawElements));
+        ok &= DobbyHook(pDrawElements, reinterpret_cast<void *>(hooked_glDrawElements),
+                        reinterpret_cast<void **>(&orig_glDrawElements)) == 0;
     }
     if (pDrawArrays != nullptr) {
-        DobbyHook(pDrawArrays, reinterpret_cast<void *>(hooked_glDrawArrays), reinterpret_cast<void **>(&orig_glDrawArrays));
+        ok &= DobbyHook(pDrawArrays, reinterpret_cast<void *>(hooked_glDrawArrays),
+                        reinterpret_cast<void **>(&orig_glDrawArrays)) == 0;
     }
-    FBLOG("GL chams hooks installed getUniform=%p drawElements=%p drawArrays=%p", pGetUniform, pDrawElements, pDrawArrays);
-    if (orig_glDrawElements == nullptr && orig_glDrawArrays == nullptr) {
-        gGlHooked.store(false);
+    FBLOG("GL chams hooks installed getUniform=%p drawElements=%p drawArrays=%p ok=%d",
+          pGetUniform, pDrawElements, pDrawArrays, ok ? 1 : 0);
+    if (ok && (orig_glDrawElements != nullptr || orig_glDrawArrays != nullptr)) {
+        gGlHooked.store(true);
     }
 }
 
@@ -617,14 +615,30 @@ struct FeatureColor {
     float a;
 };
 
+std::mutex gEntityMutex;
 std::vector<void *> gPlayerList;
 std::vector<void *> gEnemyEntities;
-void *gLocalPlayer = nullptr;
-void *gLocalCharacterController = nullptr;
-bool gWasUnderground = false;
-float gSavedGroundY = 0.0f;
-float gSpinAngle = 0.0f;
+std::atomic<void *> gLocalPlayer(nullptr);
+std::atomic<void *> gLocalCharacterController(nullptr);
+std::atomic<bool> gWasUnderground(false);
+std::atomic<float> gSavedGroundY(0.0f);
 JavaVM *gVm = nullptr;
+
+std::vector<void *> snapshotPlayers() {
+    std::lock_guard<std::mutex> lock(gEntityMutex);
+    return gPlayerList;
+}
+
+std::vector<void *> snapshotEnemies() {
+    std::lock_guard<std::mutex> lock(gEntityMutex);
+    return gEnemyEntities;
+}
+
+void resetUndergroundState() {
+    gWasUnderground.store(false);
+    gSavedGroundY.store(0.0f);
+    gLocalCharacterController.store(nullptr);
+}
 
 const MethodInfo *miIsLocalPlayer = nullptr;
 const MethodInfo *miGetMainCamera = nullptr;
@@ -648,20 +662,18 @@ const MethodInfo *miGlVertex3 = nullptr;
 const MethodInfo *miGlEnd = nullptr;
 const MethodInfo *miSetDetectCollisions = nullptr;
 const MethodInfo *miCreateShot = nullptr;
-const MethodInfo *miGetPlayerName = nullptr;
-const MethodInfo *miGetMaxHealth = nullptr;
-const MethodInfo *miLinecast = nullptr;
 const MethodInfo *miSetCameraClearFlags = nullptr;
 const MethodInfo *miSetCameraBackgroundColor = nullptr;
-size_t fieldPlayerControllerOffset = 0xE0;
+const MethodInfo *miLinecast = nullptr;
+size_t fieldPlayerControllerOffset = static_cast<size_t>(-1);
 size_t fieldHealthOffset = static_cast<size_t>(-1);
 size_t fieldMaxHealthOffset = static_cast<size_t>(-1);
 size_t fieldEnemyHealthOffset = static_cast<size_t>(-1);
 size_t fieldEnemyMaxHealthOffset = static_cast<size_t>(-1);
-size_t fieldPawnDeadOffset = 0x41;
-size_t fieldNextRespawnOffset = 0x5F8;
-size_t fieldTeamOffset = 0x2A8;
-size_t fieldCameraCompOffset = 0x110;
+size_t fieldPawnDeadOffset = static_cast<size_t>(-1);
+size_t fieldNextRespawnOffset = static_cast<size_t>(-1);
+size_t fieldTeamOffset = static_cast<size_t>(-1);
+size_t fieldCameraCompOffset = static_cast<size_t>(-1);
 
 std::atomic<bool> gIl2CppReady(false);
 std::atomic<bool> gFunctionsResolved(false);
@@ -670,9 +682,33 @@ std::atomic<uint64_t> gPendingHooks(0);
 std::atomic<uint64_t> gInstalledHooks(0);
 std::mutex gHookMutex;
 std::chrono::steady_clock::time_point gLastAutoFire{};
+struct WeaponBackup {
+    int32_t clip;
+    int32_t reserve;
+    float fireA;
+    float fireB;
+    float reload;
+    float spreadA;
+    float spreadB;
+    float recoilZ;
+    bool silenced;
+    short baseDamage;
+    short currentDamage;
+    char recoil[24];
+    char spread[24];
+    char spreadExtra[24];
+};
+struct LocalBackup {
+    float fallA;
+    float fallB;
+    float spread;
+    float respawn;
+};
+std::mutex gBackupMutex;
+std::unordered_map<void *, WeaponBackup> gWeaponBackups;
+std::unordered_map<void *, LocalBackup> gLocalBackups;
 
 bool (*isLocalPlayer)(void *, const MethodInfo *) = nullptr;
-void (*setObscuredInt)(void *field, int value) = nullptr;
 void *(*getMainCamera)(const MethodInfo *) = nullptr;
 void *(*getComponentTransform)(void *component, const MethodInfo *) = nullptr;
 Vec3 (*getTransformPosition)(void *transform, const MethodInfo *) = nullptr;
@@ -706,15 +742,19 @@ void (*materialSetColor)(void *material, Il2CppString *name, FeatureColor color,
 void (*materialSetInt)(void *material, Il2CppString *name, int value, const MethodInfo *) = nullptr;
 void (*rendererSetMaterial)(void *renderer, void *material, const MethodInfo *) = nullptr;
 void (*rendererSetSharedMaterial)(void *renderer, void *material, const MethodInfo *) = nullptr;
+void *(*rendererGetMaterial)(void *renderer, const MethodInfo *) = nullptr;
 const MethodInfo *miShaderFind = nullptr;
 const MethodInfo *miMaterialCtor = nullptr;
 const MethodInfo *miMaterialSetColor = nullptr;
 const MethodInfo *miMaterialSetInt = nullptr;
 const MethodInfo *miRendererSetMaterial = nullptr;
 const MethodInfo *miRendererSetSharedMaterial = nullptr;
-size_t fieldSkinOffset = 0x500;
-size_t fieldHeadOffset = 0x508;
+const MethodInfo *miRendererGetMaterial = nullptr;
+size_t fieldSkinOffset = static_cast<size_t>(-1);
+size_t fieldHeadOffset = static_cast<size_t>(-1);
 void *gHologramMaterial = nullptr;
+std::mutex gRestoreMutex;
+std::unordered_map<void *, void *> gOriginalRendererMaterials;
 FeatureColor gHologramColor{0.0f, 0.0f, 0.0f, 0.0f};
 int gHologramStyle = -1;
 int gHologramGlow = -1;
@@ -736,6 +776,8 @@ void *addrFireOnPostRender = nullptr;
 void *addrCCMove = nullptr;
 void *addrCCGrounded = nullptr;
 void *addrGetPlayerName = nullptr;
+const MethodInfo *miGetPlayerName = nullptr;
+const MethodInfo *miGetMaxHealth = nullptr;
 void *addrInjectionStart = nullptr;
 void *addrInjectionDetected = nullptr;
 void *addrInjectionAssemblyLoaded = nullptr;
@@ -761,9 +803,8 @@ void *addrDie = nullptr;
 void *addrGetNewSpeed = nullptr;
 void *addrDamageMul = nullptr;
 
-Il2CppString *(*oldGetPlayerName)(void *instance, const MethodInfo *) = nullptr;
 int (*getPlayerMaxHealth)(void *instance, const MethodInfo *) = nullptr;
-void (*oldApplyDamage)(void *instance, void *dm, const MethodInfo *) = nullptr;
+void (*oldApplyDamage)(void *instance, int amount, const MethodInfo *) = nullptr;
 void (*oldDie)(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage, const MethodInfo *) = nullptr;
 float (*oldGetNewSpeed)(void *instance, float speed, const MethodInfo *) = nullptr;
 float (*oldGetDamageMul)(void *instance, const MethodInfo *) = nullptr;
@@ -777,7 +818,7 @@ struct PhotonMessageInfoLayout {
     void *sender;
     void *photonView;
 };
-void (*oldPlayerSerialize)(void *instance, void *stream, PhotonMessageInfoLayout info) = nullptr;
+void (*oldPlayerSerialize)(void *instance, void *stream, PhotonMessageInfoLayout info, const MethodInfo *method) = nullptr;
 void (*oldEnemyLateUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldBotUpdate)(void *instance, const MethodInfo *) = nullptr;
 void (*oldFireOnPostRender)(void *camera, const MethodInfo *) = nullptr;
@@ -804,13 +845,9 @@ void (*oldacmMy)(void *, const MethodInfo *) = nullptr;
 void (*oldacmStatic)(const MethodInfo *) = nullptr;
 void (*oldacmPrepare)(const MethodInfo *) = nullptr;
 void (*oldBanned)(void *, int, const MethodInfo *) = nullptr;
-unsigned int (*oldHash)(void *, int, unsigned int) = nullptr;
-void (*oldRpc1)(void *, jstring, void *, void *) = nullptr;
-void (*oldRpc2)(void *, jstring, void *, void *) = nullptr;
 bool (*oldSkinHasItem)(void *instance, const MethodInfo *) = nullptr;
-bool gDeviceSpoofInstalled = false;
-bool gJniSpoofInstalled = false;
-void (*origSpoofBanned)(void *, int, const MethodInfo *) = nullptr;
+std::atomic<bool> gDeviceSpoofInstalled(false);
+std::atomic<bool> gJniSpoofInstalled(false);
 Il2CppString *(*origSpoofMd5Str)(Il2CppString *, const MethodInfo *) = nullptr;
 Il2CppString *(*origSpoofMd5Obj)(void *, bool, const MethodInfo *) = nullptr;
 bool (*origSpoofBarkDogEat)(const MethodInfo *) = nullptr;
@@ -830,17 +867,16 @@ void playerUpdate(void *instance, const MethodInfo *method);
 void localUpdate(void *instance, const MethodInfo *method);
 void weaponUpdate(void *instance, const MethodInfo *method);
 void playerLateUpdate(void *instance, const MethodInfo *method);
-void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info);
+void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info, const MethodInfo *method);
 void enemyLateUpdate(void *instance, const MethodInfo *method);
 void botUpdate(void *instance, const MethodInfo *method);
 void fireOnPostRender(void *camera, const MethodInfo *method);
 void ccMove(void *controller, Vec3 motion, const MethodInfo *method);
 bool ccGrounded(void *controller, const MethodInfo *method);
-void applyDamage(void *instance, void *dm, const MethodInfo *method);
+void applyDamage(void *instance, int amount, const MethodInfo *method);
 void die(void *instance, int idKiller, int myPoints, bool isHeadshot, short weaponType, short damage, const MethodInfo *method);
 float getNewSpeed(void *instance, float speed, const MethodInfo *method);
 float getDamageMul(void *instance, const MethodInfo *method);
-Il2CppString *getPlayerName(void *instance, const MethodInfo *method);
 void acInjectionStart(void *t, void *cb, const MethodInfo *method);
 void acInjectionDetected(void *t, const MethodInfo *method);
 void acInjectionAssemblyLoaded(void *t, void *s, void *a, const MethodInfo *method);
@@ -858,9 +894,7 @@ void acacmMy(void *t, const MethodInfo *method);
 void acacmStatic(const MethodInfo *method);
 void acacmPrepare(const MethodInfo *method);
 void acBanned(void *t, int reason, const MethodInfo *method);
-unsigned int acHash(void *buf, int len, unsigned int seed);
 bool acSkinTrue(void *instance, const MethodInfo *method);
-void spoofBanned(void *instance, int reason, const MethodInfo *method);
 Il2CppString *spoofMd5Str(Il2CppString *input, const MethodInfo *method);
 Il2CppString *spoofMd5Obj(void *input, bool javaDot, const MethodInfo *method);
 bool spoofBarkDogEat(const MethodInfo *method);
@@ -889,7 +923,6 @@ HookSpec gHookSpecs[] = {
     {kHookDie, &addrDie, reinterpret_cast<void *>(die), reinterpret_cast<void **>(&oldDie)},
     {kHookSpeed, &addrGetNewSpeed, reinterpret_cast<void *>(getNewSpeed), reinterpret_cast<void **>(&oldGetNewSpeed)},
     {kHookDamageMul, &addrDamageMul, reinterpret_cast<void *>(getDamageMul), reinterpret_cast<void **>(&oldGetDamageMul)},
-    {kHookName, &addrGetPlayerName, reinterpret_cast<void *>(getPlayerName), reinterpret_cast<void **>(&oldGetPlayerName)},
     {kHookAcInjectionStart, &addrInjectionStart, reinterpret_cast<void *>(acInjectionStart), reinterpret_cast<void **>(&oldInjectionStart)},
     {kHookAcInjectionDetected, &addrInjectionDetected, reinterpret_cast<void *>(acInjectionDetected), reinterpret_cast<void **>(&oldInjectionDetected)},
     {kHookAcInjectionAssemblyLoaded, &addrInjectionAssemblyLoaded, reinterpret_cast<void *>(acInjectionAssemblyLoaded), reinterpret_cast<void **>(&oldInjectionAssemblyLoaded)},
@@ -1004,6 +1037,8 @@ void resolveFunctions() {
     miRendererSetMaterial = resolveCoreInfo("Renderer", "set_material", 1);
     rendererSetSharedMaterial = reinterpret_cast<void (*)(void *, void *, const MethodInfo *)>(resolveCore("Renderer", "set_sharedMaterial", 1));
     miRendererSetSharedMaterial = resolveCoreInfo("Renderer", "set_sharedMaterial", 1);
+    rendererGetMaterial = reinterpret_cast<void *(*)(void *, const MethodInfo *)>(resolveCore("Renderer", "get_material", 0));
+    miRendererGetMaterial = resolveCoreInfo("Renderer", "get_material", 0);
     {
         const char *skinNames[] = {"skin", "_skin", "Skin", "m_skin", "skinRenderer", "SkinRenderer", "m_SkinRenderer"};
         for (const char *skinName : skinNames) {
@@ -1083,8 +1118,8 @@ void resolveFunctions() {
     addrCCGrounded = resolvePhysics("CharacterController", "get_isGrounded", 0);
     addrGetPlayerName = resolveGame("PlayerScript", "get_playerName", 0);
     miGetPlayerName = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "get_playerName", 0);
-    getPlayerMaxHealth = reinterpret_cast<int (*)(void *, const MethodInfo *)>(resolveGame("PlayerScript", "get_maxHealth", 0));
     miGetMaxHealth = Il2CppGetMethodInfo(kGameImage, "", "PlayerScript", "get_maxHealth", 0);
+    getPlayerMaxHealth = reinterpret_cast<int (*)(void *, const MethodInfo *)>(resolveGame("PlayerScript", "get_maxHealth", 0));
     addrCreateShotHook = resolveGame("PlayerScript", "CreateShot", 3);
     addrApplyDamage = resolveGame("PlayerScript", "ApplyDamage", 1);
     addrDie = resolveGame("PlayerScript", "Die", 5);
@@ -1095,13 +1130,29 @@ void resolveFunctions() {
     if (resolvedDeadOffset != static_cast<size_t>(-1)) {
         fieldPawnDeadOffset = resolvedDeadOffset;
     }
-    size_t resolvedRespawnOffset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", "_nextRespawnTime");
-    if (resolvedRespawnOffset != static_cast<size_t>(-1)) {
-        fieldNextRespawnOffset = resolvedRespawnOffset;
+    const char *respawnNames[] = {"_nextRespawnTime", "nextRespawnTime", "respawnTime", "_respawnTime"};
+    for (const char *name : respawnNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", name);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldNextRespawnOffset = resolved;
+            break;
+        }
     }
-    size_t resolvedTeamOffset = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", "team");
-    if (resolvedTeamOffset != static_cast<size_t>(-1)) {
-        fieldTeamOffset = resolvedTeamOffset;
+    const char *teamNames[] = {"team", "_team", "teamId", "_teamId", "myTeam"};
+    for (const char *name : teamNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", name);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldTeamOffset = resolved;
+            break;
+        }
+    }
+    const char *camCompNames[] = {"camera", "_camera", "cam", "mainCamera", "cameraComponent", "cameraComp"};
+    for (const char *name : camCompNames) {
+        size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", name);
+        if (resolved != static_cast<size_t>(-1)) {
+            fieldCameraCompOffset = resolved;
+            break;
+        }
     }
     const char *healthNames[] = {"health", "_health", "Health", "m_Health", "currentHealth", "curHealth"};
     for (const char *healthName : healthNames) {
@@ -1225,78 +1276,73 @@ void *gameHookThread(void *) {
 }
 
 bool isLocal(void *player) {
-    return player != nullptr && isLocalPlayer != nullptr &&
-           reinterpret_cast<bool (*)(void *)>(isLocalPlayer)(player);
+    return player != nullptr && isLocalPlayer != nullptr && miIsLocalPlayer != nullptr &&
+           isLocalPlayer(player, miIsLocalPlayer);
 }
 
 int teamOf(void *player) {
     if (player == nullptr || fieldTeamOffset == static_cast<size_t>(-1)) {
         return -1;
     }
-    return *reinterpret_cast<int *>(static_cast<char *>(player) + fieldTeamOffset);
+    return *reinterpret_cast<const int *>(static_cast<const char *>(player) + fieldTeamOffset);
 }
 
 bool isPawnDead(void *player) {
     if (player == nullptr || fieldPawnDeadOffset == static_cast<size_t>(-1)) {
         return false;
     }
-    return *reinterpret_cast<bool *>(static_cast<char *>(player) + fieldPawnDeadOffset);
+    return *reinterpret_cast<const bool *>(static_cast<const char *>(player) + fieldPawnDeadOffset);
 }
 
 void registerPlayer(void *player) {
     if (player == nullptr) {
         return;
     }
-    for (void *existing : gPlayerList) {
-        if (existing == player) {
-            return;
-        }
+    std::lock_guard<std::mutex> lock(gEntityMutex);
+    if (std::find(gPlayerList.begin(), gPlayerList.end(), player) == gPlayerList.end()) {
+        gPlayerList.push_back(player);
     }
-    gPlayerList.push_back(player);
 }
 
 bool isEnemyEntity(void *player) {
-    for (void *existing : gEnemyEntities) {
-        if (existing == player) {
-            return true;
-        }
+    if (player == nullptr) {
+        return false;
     }
-    return false;
+    std::lock_guard<std::mutex> lock(gEntityMutex);
+    return std::find(gEnemyEntities.begin(), gEnemyEntities.end(), player) != gEnemyEntities.end();
 }
 
 void registerEnemyEntity(void *entity, void *playerScript) {
     if (entity == nullptr) {
         return;
     }
-    if (!isEnemyEntity(entity)) {
-        gEnemyEntities.push_back(entity);
+    {
+        std::lock_guard<std::mutex> lock(gEntityMutex);
+        if (std::find(gEnemyEntities.begin(), gEnemyEntities.end(), entity) == gEnemyEntities.end()) {
+            gEnemyEntities.push_back(entity);
+        }
     }
-    if (playerScript != nullptr) {
-        registerPlayer(playerScript);
-    } else {
-        registerPlayer(entity);
-    }
+    registerPlayer(playerScript != nullptr ? playerScript : entity);
 }
 
 bool isEnemy(void *player) {
-    if (player == nullptr || player == gLocalPlayer || isPawnDead(player)) {
+    if (player == nullptr || player == gLocalPlayer.load()) {
         return false;
     }
     if (isEnemyEntity(player)) {
         return true;
     }
-    if (gLocalPlayer == nullptr || fieldTeamOffset == static_cast<size_t>(-1)) {
+    if (gPlayerScriptClass != nullptr &&
+        *reinterpret_cast<void **>(player) == gPlayerScriptClass && isPawnDead(player)) {
+        return false;
+    }
+    void *local = gLocalPlayer.load();
+    if (local == nullptr || fieldTeamOffset == static_cast<size_t>(-1)) {
         return true;
     }
-    int localTeam = teamOf(gLocalPlayer);
+    int localTeam = teamOf(local);
     int targetTeam = teamOf(player);
-    if (localTeam < 0 || targetTeam < 0) {
-        return true;
-    }
-    if (localTeam != targetTeam) {
-        return true;
-    }
-    return gTeamsDegenerate.load();
+    return localTeam < 0 || targetTeam < 0 || localTeam != targetTeam;
 }
 
 void refreshScenePlayers() {
@@ -1306,17 +1352,16 @@ void refreshScenePlayers() {
         return;
     }
     lastRefresh = now;
-    if (addrFindObjectsOfType == nullptr || miFindObjectsOfType == nullptr) {
-        static std::atomic<int> missLog{0};
-        if (missLog.fetch_add(1) == 0) {
-            FBLOG("scene refresh skipped find=%p info=%p", addrFindObjectsOfType, miFindObjectsOfType);
-        }
+    if (addrFindObjectsOfType == nullptr || miFindObjectsOfType == nullptr ||
+        klassPlayerScript == nullptr || klassEnemyScript == nullptr) {
         return;
     }
     using FindObjectsFn = Il2CppArray<void *> *(*)(void *, const MethodInfo *);
     FindObjectsFn findObjects = reinterpret_cast<FindObjectsFn>(addrFindObjectsOfType);
     void *classes[2] = {klassPlayerScript, klassEnemyScript};
-    int found[2] = {0, 0};
+    int found[2] = {-1, -1};
+    std::vector<void *> players;
+    std::vector<void *> enemies;
     for (int index = 0; index < 2; ++index) {
         Il2CppObject *typeObject = Il2CppClassGetTypeObject(classes[index]);
         if (typeObject == nullptr) {
@@ -1334,71 +1379,45 @@ void refreshScenePlayers() {
                 continue;
             }
             if (index == 0) {
-                if (gLocalPlayer == nullptr && getMainCamera != nullptr &&
-                    miGetMainCamera != nullptr && fieldCameraCompOffset != static_cast<size_t>(-1)) {
-                    void *mainCam = getMainCamera(miGetMainCamera);
-                    if (mainCam != nullptr) {
-                        void *camComp = *reinterpret_cast<void **>(
-                                static_cast<char *>(object) + fieldCameraCompOffset);
-                        if (camComp == mainCam) {
-                            gLocalPlayer = object;
-                            FBLOG("local-detect: camera match local=%p cam=%p", object, mainCam);
-                        }
-                    }
-                }
-                registerPlayer(object);
+                players.push_back(object);
             } else {
-                registerEnemyEntity(object, nullptr);
+                enemies.push_back(object);
             }
         }
     }
-    if (found[0] == 0 && !gPlayerList.empty()) {
-        FBLOG("scene refresh: no players (teardown), clear list=%zu", gPlayerList.size());
-        gPlayerList.clear();
-        gEnemyEntities.clear();
-        gLocalPlayer = nullptr;
+    if (found[0] < 0 && found[1] < 0) {
+        return;
     }
-    bool degenerate = false;
-    if (gLocalPlayer != nullptr && fieldTeamOffset != static_cast<size_t>(-1)) {
-        int localTeam = teamOf(gLocalPlayer);
-        if (localTeam >= 0) {
-            int others = 0;
-            int differ = 0;
-            for (void *player : gPlayerList) {
-                if (player == gLocalPlayer || isPawnDead(player)) {
-                    continue;
-                }
-                ++others;
-                if (teamOf(player) != localTeam) {
-                    ++differ;
+    void *local = gLocalPlayer.load();
+    if (local == nullptr && getMainCamera != nullptr && miGetMainCamera != nullptr &&
+        fieldCameraCompOffset != static_cast<size_t>(-1)) {
+        void *mainCam = getMainCamera(miGetMainCamera);
+        if (mainCam != nullptr) {
+            for (void *object : players) {
+                void *camComp = *reinterpret_cast<void **>(
+                        static_cast<char *>(object) + fieldCameraCompOffset);
+                if (camComp == mainCam) {
+                    local = object;
+                    FBLOG("local-detect: camera match local=%p cam=%p", object, mainCam);
+                    break;
                 }
             }
-            if (others > 0 && differ == 0) {
-                degenerate = true;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(gEntityMutex);
+        gPlayerList = players;
+        gEnemyEntities = enemies;
+        for (void *object : enemies) {
+            if (std::find(gPlayerList.begin(), gPlayerList.end(), object) == gPlayerList.end()) {
+                gPlayerList.push_back(object);
             }
         }
     }
-    gTeamsDegenerate.store(degenerate);
-    static std::atomic<bool> enemyDiagDone(false);
-    if (!enemyDiagDone.load() && gPlayerList.size() >= 2) {
-        enemyDiagDone.store(true);
-        FBLOG("diag local=%p isLocal=%d dead=%d team=%d degen=%d", gLocalPlayer, isLocal(gLocalPlayer),
-              isPawnDead(gLocalPlayer), teamOf(gLocalPlayer), degenerate);
-        int logged = 0;
-        for (void *player : gPlayerList) {
-            if (player == gLocalPlayer) {
-                continue;
-            }
-            if (logged++ >= 6) {
-                break;
-            }
-            FBLOG("diag p=%p isLocal=%d dead=%d team=%d isEnemy=%d", player, isLocal(player),
-                  isPawnDead(player), teamOf(player), isEnemy(player));
-        }
-    }
+    gLocalPlayer.store(local);
     static std::atomic<int> refreshLogFrames{0};
     if (refreshLogFrames.fetch_add(1) % 5 == 0) {
-        FBLOG("scene refresh ps=%d enemy=%d list=%zu local=%p", found[0], found[1], gPlayerList.size(), gLocalPlayer);
+        FBLOG("scene refresh ps=%d enemy=%d list=%zu local=%p", found[0], found[1], gPlayerList.size(), local);
     }
 }
 
@@ -1442,7 +1461,15 @@ bool hasLineOfSight(Vec3 from, Vec3 to) {
     if (!gSilentAimLos.load() || linecast == nullptr || miLinecast == nullptr) {
         return true;
     }
-    return !linecast(from, to, ~(1 << 2), miLinecast);
+    Vec3 delta{to.x - from.x, to.y - from.y, to.z - from.z};
+    float length = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+    if (length <= 0.5f) {
+        return true;
+    }
+    float step = 0.4f / length;
+    Vec3 start{from.x + delta.x * step, from.y + delta.y * step, from.z + delta.z * step};
+    Vec3 end{to.x - delta.x * step, to.y - delta.y * step, to.z - delta.z * step};
+    return !linecast(start, end, ~(1 << 2), miLinecast);
 }
 
 const uint8_t kFont[41][5] = {
@@ -1480,31 +1507,6 @@ int glyphIndex(char c) {
         case '/': return 40;
         default: return 36;
     }
-}
-
-Quat slerpQuat(Quat a, Quat b, float t) {
-    float dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    if (dot < 0.0f) {
-        b.x = -b.x; b.y = -b.y; b.z = -b.z; b.w = -b.w;
-        dot = -dot;
-    }
-    if (dot > 0.9995f) {
-        Quat result{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t,
-                    a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
-        float length = sqrtf(result.x * result.x + result.y * result.y +
-                             result.z * result.z + result.w * result.w);
-        if (length > 0.0001f) {
-            result.x /= length; result.y /= length;
-            result.z /= length; result.w /= length;
-        }
-        return result;
-    }
-    float theta = acosf(dot);
-    float sinTheta = sinf(theta);
-    float weightA = sinf((1.0f - t) * theta) / sinTheta;
-    float weightB = sinf(t * theta) / sinTheta;
-    return Quat{a.x * weightA + b.x * weightB, a.y * weightA + b.y * weightB,
-                a.z * weightA + b.z * weightB, a.w * weightA + b.w * weightB};
 }
 
 FeatureColor rainbowColor(float phase) {
@@ -1705,7 +1707,7 @@ static int effectiveChamsStyle() {
 static bool chamsWithinDistance(void *target) {
     int limit = gChamsDistance.load();
     if (limit >= 500 || gLocalPlayer == nullptr || target == nullptr) return true;
-    Vec3 a = entityPosition(gLocalPlayer);
+    Vec3 a = entityPosition(gLocalPlayer.load());
     Vec3 b = entityPosition(target);
     float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
     return dx * dx + dy * dy + dz * dz <= static_cast<float>(limit * limit);
@@ -1758,12 +1760,37 @@ void setRendererHologram(void *renderer, void *material) {
     if (renderer == nullptr || material == nullptr) {
         return;
     }
+    {
+        std::lock_guard<std::mutex> lock(gRestoreMutex);
+        if (gOriginalRendererMaterials.find(renderer) == gOriginalRendererMaterials.end()) {
+            void *original = rendererGetMaterial != nullptr && miRendererGetMaterial != nullptr
+                    ? rendererGetMaterial(renderer, miRendererGetMaterial) : nullptr;
+            gOriginalRendererMaterials[renderer] = original;
+        }
+    }
     if (rendererSetMaterial != nullptr) {
         rendererSetMaterial(renderer, material, miRendererSetMaterial);
     }
     if (rendererSetSharedMaterial != nullptr) {
         rendererSetSharedMaterial(renderer, material, miRendererSetSharedMaterial);
     }
+}
+
+void restoreAllRendererMaterials() {
+    std::lock_guard<std::mutex> lock(gRestoreMutex);
+    for (const auto &entry : gOriginalRendererMaterials) {
+        if (entry.second == nullptr) {
+            continue;
+        }
+        if (rendererSetMaterial != nullptr) {
+            rendererSetMaterial(entry.first, entry.second, miRendererSetMaterial);
+        }
+        if (rendererSetSharedMaterial != nullptr) {
+            rendererSetSharedMaterial(entry.first, entry.second, miRendererSetSharedMaterial);
+        }
+    }
+    gOriginalRendererMaterials.clear();
+    gHologramMaterial = nullptr;
 }
 
 void applyHologramToPlayer(void *player, void *material) {
@@ -1839,7 +1866,7 @@ void applyMaterialChams() {
 
     int applied = 0;
     for (void *player : gPlayerList) {
-        if (player == nullptr || player == gLocalPlayer) continue;
+        if (player == nullptr || player == gLocalPlayer.load()) continue;
         if (isPawnDead(player)) continue;
         if (!gChamsTeammates.load() && !isEnemy(player)) continue;
         if (!chamsWithinDistance(player)) continue;
@@ -1862,100 +1889,91 @@ void *findClosestEnemy(void *from) {
     void *target = nullptr;
     Vec3 fromPos = entityPosition(from);
     float best = 0.0f;
-    for (void *player : gPlayerList) {
+    for (void *player : snapshotPlayers()) {
         if (!isEnemy(player)) {
             continue;
         }
         Vec3 pos = entityPosition(player);
-        float dx = pos.x - fromPos.x;
-        float dy = pos.y - fromPos.y;
-        float dz = pos.z - fromPos.z;
-        float distance = dx * dx + dy * dy + dz * dz;
-        if (target == nullptr || distance < best) {
+        float squared = distanceSq(pos, fromPos);
+        if (target == nullptr || squared < best) {
             target = player;
-            best = distance;
+            best = squared;
         }
     }
     return target;
 }
 
-Quat makeSpinQuat(float degrees) {
-    float radians = degrees * 0.01745329252f;
-    float half = radians * 0.5f;
-    return Quat{0.0f, sinf(half), 0.0f, cosf(half)};
-}
-
-void applySpinAndGiant(void *entity, void *psOverride) {
-    if (true) {
-        return;
-    }
-    if (entity == nullptr) {
-        return;
-    }
-    void *ps = psOverride != nullptr ? psOverride : entity;
-    bool enemyEntity = isEnemyEntity(entity);
-    if (!enemyEntity && psOverride == nullptr && isLocal(entity)) {
-        return;
-    }
-    int myTeam = gLocalPlayer != nullptr ? teamOf(gLocalPlayer) : -1;
-    if (!enemyEntity && ps != nullptr && myTeam >= 0 && teamOf(ps) == myTeam) {
-        return;
-    }
-    void *transform = getComponentTransform != nullptr && miGetComponentTransform != nullptr ? getComponentTransform(entity, miGetComponentTransform) : nullptr;
-    if (transform == nullptr) {
-        return;
-    }
-    if (false && setTransformRotation != nullptr && miSetTransformRotation != nullptr) {
-        gSpinAngle += gSpinSpeed.load() * 0.016f;
-        if (gSpinAngle >= 360.0f) {
-            gSpinAngle -= 360.0f;
-        }
-        setTransformRotation(transform, makeSpinQuat(gSpinAngle), miSetTransformRotation);
-    }
-    if (false && getLocalScale != nullptr && setLocalScale != nullptr &&
-        miGetLocalScale != nullptr && miSetLocalScale != nullptr) {
-        Vec3 scale = getLocalScale(transform, miGetLocalScale);
-        float size = gGiantSize.load();
-        scale.x = size;
-        scale.y = size;
-        scale.z = size;
-        setLocalScale(transform, scale, miSetLocalScale);
-    }
-}
-
-void applyUnderground() {
-    if (gLocalPlayer == nullptr || getComponentTransform == nullptr || getTransformPosition == nullptr ||
+void applyUnderground(void *local) {
+    if (local == nullptr || local != gLocalPlayer.load() ||
+        getComponentTransform == nullptr || getTransformPosition == nullptr ||
         setTransformPosition == nullptr || miGetComponentTransform == nullptr ||
         miGetTransformPosition == nullptr || miSetTransformPosition == nullptr) {
         return;
     }
-    void *transform = getComponentTransform(gLocalPlayer, miGetComponentTransform);
+    void *transform = getComponentTransform(local, miGetComponentTransform);
     if (transform == nullptr) {
         return;
     }
     Vec3 position = getTransformPosition(transform, miGetTransformPosition);
+    void *controller = gLocalCharacterController.load();
     if (gUnderground.load()) {
-        if (!gWasUnderground) {
-            gSavedGroundY = position.y;
-            gWasUnderground = true;
+        if (!gWasUnderground.load()) {
+            gSavedGroundY.store(position.y);
+            gWasUnderground.store(true);
         }
-        if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
-            setDetectCollisions(gLocalCharacterController, false, miSetDetectCollisions);
+        if (controller != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
+            setDetectCollisions(controller, false, miSetDetectCollisions);
         }
-        position.y = gSavedGroundY - gUndergroundDepth.load();
+        position.y = gSavedGroundY.load() - gUndergroundDepth.load();
         setTransformPosition(transform, position, miSetTransformPosition);
-    } else if (gWasUnderground) {
-        if (gLocalCharacterController != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
-            setDetectCollisions(gLocalCharacterController, true, miSetDetectCollisions);
+    } else if (gWasUnderground.load()) {
+        if (controller != nullptr && setDetectCollisions != nullptr && miSetDetectCollisions != nullptr) {
+            setDetectCollisions(controller, true, miSetDetectCollisions);
         }
-        position.y = gSavedGroundY;
+        position.y = gSavedGroundY.load();
         setTransformPosition(transform, position, miSetTransformPosition);
-        gWasUnderground = false;
+        gWasUnderground.store(false);
     }
 }
 
+void setObscuredInt(void *field, int value) {
+    if (field == nullptr) {
+        return;
+    }
+    struct ObscuredIntLayout {
+        int32_t currentValue;
+        int32_t hiddenValue;
+        int32_t key;
+    };
+    ObscuredIntLayout *obscured = reinterpret_cast<ObscuredIntLayout *>(field);
+    int32_t key = obscured->key != 0 ? obscured->key : 0x5A5A5A5A;
+    obscured->key = key;
+    obscured->currentValue = value;
+    obscured->hiddenValue = value ^ key;
+}
+
+int currentWeaponIndex(void *player) {
+    if (player == nullptr) {
+        return 0;
+    }
+    static size_t offset = []() -> size_t {
+        const char *names[] = {"weaponIndex", "_weaponIndex", "numWeapon", "currentWeapon", "weapon", "_weapon"};
+        for (const char *name : names) {
+            size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "PlayerScript", name);
+            if (resolved != static_cast<size_t>(-1)) {
+                return resolved;
+            }
+        }
+        return static_cast<size_t>(-1);
+    }();
+    if (offset == static_cast<size_t>(-1)) {
+        return 0;
+    }
+    return *reinterpret_cast<const int *>(static_cast<const char *>(player) + offset);
+}
+
 void shootAt(void *player, void *target) {
-    if (player == nullptr || target == nullptr || createShot == nullptr || miCreateShot == nullptr) {
+    if (player == nullptr || target == nullptr || oldCreateShotHook == nullptr) {
         return;
     }
     Vec3 origin = entityPosition(player);
@@ -1970,12 +1988,14 @@ void shootAt(void *player, void *target) {
     direction.x /= length;
     direction.y /= length;
     direction.z /= length;
-    createShot(player, origin, direction, 0, miCreateShot);
+    int weapon = currentWeaponIndex(player);
+    oldCreateShotHook(player, origin, direction, weapon, miCreateShot);
 }
 
 float cameraGetFieldOfView(void *camera, const MethodInfo *method) {
     int custom = gFovChanger.load();
-    if (custom > 0) {
+    if (custom > 0 && getMainCamera != nullptr && miGetMainCamera != nullptr &&
+        camera == getMainCamera(miGetMainCamera)) {
         return static_cast<float>(custom);
     }
     return oldCameraGetFieldOfView != nullptr ? oldCameraGetFieldOfView(camera, method) : 60.0f;
@@ -1985,9 +2005,8 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
     if (oldCreateShotHook == nullptr) {
         return;
     }
-    bool aimbot = gAimbot.load();
-    bool silentScreen = gSilentAimScreen.load();
-    if ((player == gLocalPlayer || isLocal(player)) && (aimbot || gSilentAim360.load() || silentScreen) &&
+    bool aimActive = gAimbot.load() || gSilentAim360.load() || gSilentAimScreen.load();
+    if ((player == gLocalPlayer.load() || isLocal(player)) && aimActive &&
         getMainCamera != nullptr && miGetMainCamera != nullptr) {
         void *camera = getMainCamera(miGetMainCamera);
         if (camera != nullptr) {
@@ -1999,8 +2018,9 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
             int width = getScreenWidth != nullptr && miGetScreenWidth != nullptr ? getScreenWidth(miGetScreenWidth) : 0;
             int height = getScreenHeight != nullptr && miGetScreenHeight != nullptr ? getScreenHeight(miGetScreenHeight) : 0;
             float screenRadius = gScreenRadius.load();
-            float fovHalf = gAimFov.load() * 0.5f;
-            for (void *candidate : gPlayerList) {
+            float fovLimit = gSilentAim360.load() ? 180.0f : gAimFov.load() * 0.5f;
+            bool screenLimited = gSilentAimScreen.load();
+            for (void *candidate : snapshotPlayers()) {
                 if (!isEnemy(candidate)) {
                     continue;
                 }
@@ -2013,29 +2033,27 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
                 }
                 Vec3 toCamera{position.x - cameraPosition.x, position.y - cameraPosition.y, position.z - cameraPosition.z};
                 float angle = angleDegrees(direction, toCamera);
-                if (!aimbot) {
-                    if (gSilentAim360.load() && angle > fovHalf) {
+                if (angle > fovLimit) {
+                    continue;
+                }
+                if (screenLimited) {
+                    if (worldToScreenPoint == nullptr || miWorldToScreenPoint == nullptr ||
+                        width <= 0 || height <= 0) {
                         continue;
                     }
-                    if (silentScreen) {
-                        if (worldToScreenPoint == nullptr || miWorldToScreenPoint == nullptr ||
-                            width <= 0 || height <= 0) {
-                            continue;
-                        }
-                        Vec3 screen = worldToScreenPoint(camera, position, miWorldToScreenPoint);
-                        float cx = static_cast<float>(width) * 0.5f;
-                        float cy = static_cast<float>(height) * 0.5f;
-                        float dx = screen.x - cx;
-                        float dy = screen.y - cy;
-                        if (screen.z <= 0.0f || dx * dx + dy * dy > screenRadius * screenRadius) {
-                            continue;
-                        }
+                    Vec3 screen = worldToScreenPoint(camera, position, miWorldToScreenPoint);
+                    float cx = static_cast<float>(width) * 0.5f;
+                    float cy = static_cast<float>(height) * 0.5f;
+                    float dx = screen.x - cx;
+                    float dy = screen.y - cy;
+                    if (screen.z <= 0.0f || dx * dx + dy * dy > screenRadius * screenRadius) {
+                        continue;
                     }
                 }
                 if (!hasLineOfSight(origin, position)) {
                     continue;
                 }
-                float score = distSq + angle * 2.0f;
+                float score = angle + distSq * 0.0001f;
                 if (target == nullptr || score < bestScore) {
                     target = candidate;
                     bestScore = score;
@@ -2046,7 +2064,17 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
                 }
             }
             if (target != nullptr) {
-                direction = bestDirection;
+                float smoothing = static_cast<float>(std::max(1, gAimSmoothing.load()));
+                float blend = smoothing > 1.0f ? std::min(1.0f, 1.0f / (smoothing * 0.1f)) : 1.0f;
+                direction.x += (bestDirection.x - direction.x) * blend;
+                direction.y += (bestDirection.y - direction.y) * blend;
+                direction.z += (bestDirection.z - direction.z) * blend;
+                float length = sqrtf(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+                if (length > 0.001f) {
+                    direction.x /= length;
+                    direction.y /= length;
+                    direction.z /= length;
+                }
                 static std::atomic<int> saLog{0};
                 int sc = saLog.fetch_add(1);
                 if (sc < 5 || (sc % 200) == 0) {
@@ -2058,19 +2086,12 @@ void createShotHook(void *player, Vec3 origin, Vec3 direction, int numWeapon, co
     oldCreateShotHook(player, origin, direction, numWeapon, method);
 }
 
-Il2CppString *getPlayerName(void *instance, const MethodInfo *method) {
-    if (false) {
-        return Il2CppString::Create("Player");
-    }
-    return oldGetPlayerName != nullptr ? oldGetPlayerName(instance, method) : nullptr;
-}
-
-void applyDamage(void *instance, void *dm, const MethodInfo *method) {
+void applyDamage(void *instance, int amount, const MethodInfo *method) {
     if (gNoDeath.load() && isLocal(instance)) {
         return;
     }
     if (oldApplyDamage != nullptr) {
-        oldApplyDamage(instance, dm, method);
+        oldApplyDamage(instance, amount, method);
     }
 }
 
@@ -2119,42 +2140,65 @@ void localUpdate(void *instance, const MethodInfo *method) {
     if (instance == nullptr) {
         return;
     }
-    if (gLocalPlayer != nullptr && gLocalPlayer != instance) {
-        FBLOG("local-update: local changed %p -> %p (clear list)", gLocalPlayer, instance);
-        gPlayerList.clear();
-        gEnemyEntities.clear();
-    } else {
-        static std::atomic<int> luLog{0};
-        int c = luLog.fetch_add(1);
-        if (c < 3 || (c % 600) == 0) {
-            FBLOG("local-update fire local=%p count=%d", instance, c);
+    void *previous = gLocalPlayer.load();
+    if (previous != nullptr && previous != instance) {
+        FBLOG("local-update: local changed %p -> %p (clear list)", previous, instance);
+        {
+            std::lock_guard<std::mutex> lock(gEntityMutex);
+            gPlayerList.clear();
+            gEnemyEntities.clear();
         }
+        resetUndergroundState();
     }
-    gLocalPlayer = instance;
-    gLocalCharacterController = fieldPlayerControllerOffset != static_cast<size_t>(-1)
+    gLocalPlayer.store(instance);
+    gLocalCharacterController.store(fieldPlayerControllerOffset != static_cast<size_t>(-1)
             ? *reinterpret_cast<void **>(static_cast<char *>(instance) + fieldPlayerControllerOffset)
-            : nullptr;
+            : nullptr);
     registerPlayer(instance);
     applyMaterialChams();
-    if (gNoFallDamage.load()) {
-        *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xB8) = 0.0f;
-        *reinterpret_cast<float *>(static_cast<char *>(instance) + 0xBC) = 0.0f;
-    }
-    if (gNoSpread.load()) {
-        *reinterpret_cast<float *>(static_cast<char *>(instance) + 0x4D8) = 0.0f;
-    }
-    if (gAutoRespawn.load() && isPawnDead(instance) && fieldNextRespawnOffset != static_cast<size_t>(-1)) {
-        *reinterpret_cast<float *>(static_cast<char *>(instance) + fieldNextRespawnOffset) = 0.0f;
+    bool localMods = gNoFallDamage.load() || gNoSpread.load() ||
+                     (gAutoRespawn.load() && fieldNextRespawnOffset != static_cast<size_t>(-1));
+    char *localBytes = static_cast<char *>(instance);
+    if (!localMods) {
+        std::lock_guard<std::mutex> lock(gBackupMutex);
+        auto it = gLocalBackups.find(instance);
+        if (it != gLocalBackups.end()) {
+            *reinterpret_cast<float *>(localBytes + 0xB8) = it->second.fallA;
+            *reinterpret_cast<float *>(localBytes + 0xBC) = it->second.fallB;
+            *reinterpret_cast<float *>(localBytes + 0x4D8) = it->second.spread;
+            if (fieldNextRespawnOffset != static_cast<size_t>(-1)) {
+                *reinterpret_cast<float *>(localBytes + fieldNextRespawnOffset) = it->second.respawn;
+            }
+            gLocalBackups.erase(it);
+        }
+    } else {
+        std::lock_guard<std::mutex> lock(gBackupMutex);
+        if (gLocalBackups.find(instance) == gLocalBackups.end()) {
+            LocalBackup b{};
+            b.fallA = *reinterpret_cast<float *>(localBytes + 0xB8);
+            b.fallB = *reinterpret_cast<float *>(localBytes + 0xBC);
+            b.spread = *reinterpret_cast<float *>(localBytes + 0x4D8);
+            b.respawn = fieldNextRespawnOffset != static_cast<size_t>(-1)
+                    ? *reinterpret_cast<float *>(localBytes + fieldNextRespawnOffset) : 0.0f;
+            gLocalBackups[instance] = b;
+        }
+        if (gNoFallDamage.load()) {
+            *reinterpret_cast<float *>(localBytes + 0xB8) = 0.0f;
+            *reinterpret_cast<float *>(localBytes + 0xBC) = 0.0f;
+        }
+        if (gNoSpread.load()) {
+            *reinterpret_cast<float *>(localBytes + 0x4D8) = 0.0f;
+        }
+        if (gAutoRespawn.load() && isPawnDead(instance) && fieldNextRespawnOffset != static_cast<size_t>(-1)) {
+            *reinterpret_cast<float *>(localBytes + fieldNextRespawnOffset) = 0.0f;
+        }
     }
     if (gAutoFireAim.load()) {
         void *target = findClosestEnemy(instance);
         if (target != nullptr) {
             Vec3 local = entityPosition(instance);
             Vec3 enemy = entityPosition(target);
-            float dx = enemy.x - local.x;
-            float dy = enemy.y - local.y;
-            float dz = enemy.z - local.z;
-            if (dx * dx + dy * dy + dz * dz <= gAimDistance.load() * gAimDistance.load()) {
+            if (distanceSq(local, enemy) <= gAimDistance.load() * gAimDistance.load()) {
                 auto now = std::chrono::steady_clock::now();
                 float elapsed = std::chrono::duration_cast<std::chrono::duration<float>>(now - gLastAutoFire).count();
                 if (elapsed >= gAutoFireDelay.load()) {
@@ -2175,7 +2219,7 @@ void playerUpdate(void *instance, const MethodInfo *method) {
     }
     registerPlayer(instance);
     refreshScenePlayers();
-    applyUnderground();
+    applyUnderground(instance);
 }
 
 void playerLateUpdate(void *instance, const MethodInfo *method) {
@@ -2185,17 +2229,15 @@ void playerLateUpdate(void *instance, const MethodInfo *method) {
     if (instance != nullptr) {
         registerPlayer(instance);
     }
-    applySpinAndGiant(instance, nullptr);
 }
 
-void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info) {
+void playerSerialize(void *instance, void *stream, PhotonMessageInfoLayout info, const MethodInfo *method) {
     if (oldPlayerSerialize != nullptr) {
-        oldPlayerSerialize(instance, stream, info);
+        oldPlayerSerialize(instance, stream, info, method);
     }
-    if (instance == nullptr) {
-        return;
+    if (instance != nullptr) {
+        registerPlayer(instance);
     }
-    registerPlayer(instance);
 }
 
 void enemyLateUpdate(void *instance, const MethodInfo *method) {
@@ -2203,18 +2245,31 @@ void enemyLateUpdate(void *instance, const MethodInfo *method) {
         oldEnemyLateUpdate(instance, method);
     }
     registerEnemyEntity(instance, nullptr);
-    applySpinAndGiant(instance, nullptr);
 }
 
 void botUpdate(void *instance, const MethodInfo *method) {
     if (oldBotUpdate != nullptr) {
         oldBotUpdate(instance, method);
     }
-    void *ps = instance != nullptr ? *reinterpret_cast<void **>(static_cast<char *>(instance) + 0x28) : nullptr;
-    if (ps != nullptr) {
-        registerPlayer(ps);
+    if (instance == nullptr) {
+        return;
     }
-    applySpinAndGiant(instance, ps);
+    static size_t botPsOffset = []() -> size_t {
+        const char *names[] = {"playerScript", "_playerScript", "player", "ps"};
+        for (const char *name : names) {
+            size_t resolved = Il2CppGetFieldOffset(kGameImage, "", "BotScript", name);
+            if (resolved != static_cast<size_t>(-1)) {
+                return resolved;
+            }
+        }
+        return static_cast<size_t>(-1);
+    }();
+    if (botPsOffset != static_cast<size_t>(-1)) {
+        void *ps = *reinterpret_cast<void **>(static_cast<char *>(instance) + botPsOffset);
+        if (ps != nullptr) {
+            registerPlayer(ps);
+        }
+    }
 }
 
 void fireOnPostRender(void *camera, const MethodInfo *method) {
@@ -2229,7 +2284,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
               reinterpret_cast<void *>(glPushMatrix), reinterpret_cast<void *>(glLoadPixelMatrix),
               reinterpret_cast<void *>(glColor), reinterpret_cast<void *>(glBegin),
               reinterpret_cast<void *>(glVertex3), reinterpret_cast<void *>(glEnd),
-              gPlayerList.size(), gLocalPlayer);
+              gPlayerList.size(), gLocalPlayer.load());
     }
     bool overlay = gCrosshair.load() || gFpsCounter.load() || gWatermark.load() || gAimFovCircle.load() ||
             gFovChanger.load() > 0;
@@ -2256,14 +2311,14 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
         bool visible;
     };
     std::vector<EspEntry> entries;
-    bool hasLocalPosition = gLocalPlayer != nullptr;
-    Vec3 localPosition = hasLocalPosition ? entityPosition(gLocalPlayer) : Vec3{0.0f, 0.0f, 0.0f};
+    bool hasLocalPosition = gLocalPlayer.load() != nullptr;
+    Vec3 localPosition = hasLocalPosition ? entityPosition(gLocalPlayer.load()) : Vec3{0.0f, 0.0f, 0.0f};
     float maxDistanceSq = gEspDistance.load() * gEspDistance.load();
     bool showTeammates = gEspTeammates.load();
     if (gEsp.load()) {
-        for (void *player : gPlayerList) {
+        for (void *player : snapshotPlayers()) {
             if (showTeammates) {
-                if (player == gLocalPlayer || isPawnDead(player)) {
+                if (player == gLocalPlayer.load() || isPawnDead(player)) {
                     continue;
                 }
             } else if (!isEnemy(player)) {
@@ -2286,7 +2341,7 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     static std::atomic<int> espLogFrames{0};
     if (espLogFrames.fetch_add(1) % 300 == 0) {
         FBLOG("esp render cam=%p size=%dx%d players=%zu entries=%zu local=%p",
-              camera, width, height, gPlayerList.size(), entries.size(), gLocalPlayer);
+              camera, width, height, gPlayerList.size(), entries.size(), gLocalPlayer.load());
     }
 
     glPushMatrix(miGlPushMatrix);
@@ -2306,15 +2361,6 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     float originY = 0.0f;
     lineOriginPoint(gLineOrigin.load(), width, height, originX, originY);
     for (const EspEntry &entry : entries) {
-        if (gEspLine.load()) {
-            glColor(lineColor, miGlColor);
-            glBegin(1, miGlBegin);
-            for (float t = -thick * 0.5f; t <= thick * 0.5f; t += 1.0f) {
-                glVertex3(originX + t, originY, 0.0f, miGlVertex3);
-                glVertex3(entry.head.x + t, entry.head.y, 0.0f, miGlVertex3);
-            }
-            glEnd(miGlEnd);
-        }
         if (!entry.visible) {
             if (gEspArrows.load()) {
                 float dx = entry.feet.x - static_cast<float>(width) * 0.5f;
@@ -2342,6 +2388,15 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
                 }
             }
             continue;
+        }
+        if (gEspLine.load()) {
+            glColor(lineColor, miGlColor);
+            glBegin(1, miGlBegin);
+            for (float t = -thick * 0.5f; t <= thick * 0.5f; t += 1.0f) {
+                glVertex3(originX + t, originY, 0.0f, miGlVertex3);
+                glVertex3(entry.head.x + t, entry.head.y, 0.0f, miGlVertex3);
+            }
+            glEnd(miGlEnd);
         }
         float boxHeight = entry.head.y - entry.feet.y;
         float halfWidth = boxHeight * 0.18f;
@@ -2504,8 +2559,10 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     }
     if (gAimFovCircle.load()) {
         float aimFov = gAimFov.load();
-        int fovSetting = gFovChanger.load();
-        float cameraFov = fovSetting > 0 ? static_cast<float>(fovSetting) : 90.0f;
+        float cameraFov = oldCameraGetFieldOfView != nullptr ? oldCameraGetFieldOfView(camera, method) : 90.0f;
+        if (cameraFov < 10.0f || cameraFov > 170.0f) {
+            cameraFov = 90.0f;
+        }
         float radius = static_cast<float>(height) * 0.5f *
                 tanf(aimFov * 0.5f * 3.14159265f / 180.0f) /
                 tanf(cameraFov * 0.5f * 3.14159265f / 180.0f);
@@ -2545,15 +2602,68 @@ void fireOnPostRender(void *camera, const MethodInfo *method) {
     glPopMatrix(miGlPopMatrix);
 }
 
+void restoreWeaponState(void *weapon) {
+    if (weapon == nullptr) {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(gBackupMutex);
+    auto it = gWeaponBackups.find(weapon);
+    if (it == gWeaponBackups.end()) {
+        return;
+    }
+    const WeaponBackup &b = it->second;
+    char *w = static_cast<char *>(weapon);
+    setObscuredInt(w + 0x2F8, b.clip);
+    setObscuredInt(w + 0x304, b.reserve);
+    memcpy(w + 0x39C, b.recoil, 24);
+    memcpy(w + 0x3A8, b.spreadExtra, 24);
+    *reinterpret_cast<float *>(w + 0x114) = b.spreadA;
+    *reinterpret_cast<float *>(w + 0x314) = b.spreadB;
+    *reinterpret_cast<float *>(w + 0x320) = b.fireA;
+    *reinterpret_cast<float *>(w + 0x324) = b.fireB;
+    *reinterpret_cast<float *>(w + 0x230) = b.reload;
+    *reinterpret_cast<bool *>(w + 0x330) = b.silenced;
+    *reinterpret_cast<short *>(w + 0x32A) = b.currentDamage;
+    gWeaponBackups.erase(it);
+}
+
 void weaponUpdate(void *instance, const MethodInfo *method) {
     if (oldWeaponUpdate != nullptr) {
         oldWeaponUpdate(instance, method);
     }
-    if (instance == nullptr || !*reinterpret_cast<bool *>(static_cast<char *>(instance) + 0x398)) {
+    if (instance == nullptr) {
         return;
     }
     char *weapon = static_cast<char *>(instance);
-    if (gInfiniteAmmo.load() && setObscuredInt != nullptr) {
+    bool any = gInfiniteAmmo.load() || gNoRecoil.load() || gNoSpread.load() ||
+               gRapidFire.load() || gFastReload.load() || gAlwaysSilenced.load() ||
+               gWeaponDamageMultiplier.load() > 1.0f;
+    if (!any) {
+        restoreWeaponState(instance);
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(gBackupMutex);
+        if (gWeaponBackups.find(instance) == gWeaponBackups.end()) {
+            WeaponBackup b{};
+            int32_t clipKey = *reinterpret_cast<int32_t *>(weapon + 0x300);
+            int32_t reserveKey = *reinterpret_cast<int32_t *>(weapon + 0x30C);
+            b.clip = *reinterpret_cast<int32_t *>(weapon + 0x2F8) ^ clipKey;
+            b.reserve = *reinterpret_cast<int32_t *>(weapon + 0x304) ^ reserveKey;
+            b.fireA = *reinterpret_cast<float *>(weapon + 0x320);
+            b.fireB = *reinterpret_cast<float *>(weapon + 0x324);
+            b.reload = *reinterpret_cast<float *>(weapon + 0x230);
+            b.spreadA = *reinterpret_cast<float *>(weapon + 0x114);
+            b.spreadB = *reinterpret_cast<float *>(weapon + 0x314);
+            b.silenced = *reinterpret_cast<bool *>(weapon + 0x330);
+            b.baseDamage = *reinterpret_cast<short *>(weapon + 0x328);
+            b.currentDamage = *reinterpret_cast<short *>(weapon + 0x32A);
+            memcpy(b.recoil, weapon + 0x39C, 24);
+            memcpy(b.spreadExtra, weapon + 0x3A8, 24);
+            gWeaponBackups[instance] = b;
+        }
+    }
+    if (gInfiniteAmmo.load()) {
         setObscuredInt(weapon + 0x2F8, 9999);
         setObscuredInt(weapon + 0x304, 999);
     }
@@ -2577,29 +2687,41 @@ void weaponUpdate(void *instance, const MethodInfo *method) {
         *reinterpret_cast<bool *>(weapon + 0x330) = true;
     }
     float multiplier = gWeaponDamageMultiplier.load();
-    if (multiplier > 0.0f) {
-        *reinterpret_cast<short *>(weapon + 0x32A) =
-                static_cast<short>(*reinterpret_cast<short *>(weapon + 0x328) * multiplier);
+    if (multiplier > 1.0f) {
+        short base = *reinterpret_cast<short *>(weapon + 0x328);
+        int scaled = static_cast<int>(static_cast<float>(base) * multiplier);
+        if (scaled > 32767) scaled = 32767;
+        if (scaled < -32768) scaled = -32768;
+        *reinterpret_cast<short *>(weapon + 0x32A) = static_cast<short>(scaled);
+    } else {
+        std::lock_guard<std::mutex> lock(gBackupMutex);
+        auto it = gWeaponBackups.find(instance);
+        if (it != gWeaponBackups.end()) {
+            *reinterpret_cast<short *>(weapon + 0x32A) = it->second.currentDamage;
+        }
     }
 }
 
 void ccMove(void *controller, Vec3 motion, const MethodInfo *method) {
-    if (controller != nullptr && controller == gLocalCharacterController) {
+    if (controller != nullptr && controller == gLocalCharacterController.load()) {
         float multiplier = gSpeedMultiplier.load();
-        if (multiplier > 0.0f) {
+        if (multiplier > 0.0f && multiplier != 1.0f) {
             motion.x *= multiplier;
             motion.z *= multiplier;
         }
         if (gSuperJump.load() && motion.y > 0.0f) {
             motion.y *= gJumpMultiplier.load();
         }
-        if (gFlyHack.load()) {
-            motion.y = gFlySpeed.load();
-        }
-        if (gClimbJumping.load() && gLocalPlayer != nullptr) {
-            bool pressingJump = *reinterpret_cast<bool *>(static_cast<char *>(gLocalPlayer) + 0x3B0);
+        if (gClimbJumping.load() && gLocalPlayer.load() != nullptr) {
+            bool pressingJump = *reinterpret_cast<const bool *>(static_cast<const char *>(gLocalPlayer.load()) + 0x3B0);
             if (pressingJump) {
                 motion.y = 0.35f;
+            }
+        }
+        if (gFlyHack.load()) {
+            float fly = gFlySpeed.load();
+            if (fly > 0.0f) {
+                motion.y = fly;
             }
         }
     }
@@ -2609,7 +2731,7 @@ void ccMove(void *controller, Vec3 motion, const MethodInfo *method) {
 }
 
 bool ccGrounded(void *controller, const MethodInfo *method) {
-    if (gFlyHack.load() && controller == gLocalCharacterController) {
+    if (gFlyHack.load() && controller == gLocalCharacterController.load()) {
         return false;
     }
     return oldCCGrounded != nullptr ? oldCCGrounded(controller, method) : false;
@@ -2762,13 +2884,6 @@ void acBanned(void *t, int reason, const MethodInfo *method) {
     }
 }
 
-unsigned int acHash(void *buf, int len, unsigned int seed) {
-    if (gAntiCheatBypass.load()) {
-        return 0;
-    }
-    return oldHash != nullptr ? oldHash(buf, len, seed) : 0;
-}
-
 bool acSkinTrue(void *instance, const MethodInfo *method) {
     if (gUnlockedSkins.load()) {
         return true;
@@ -2776,18 +2891,24 @@ bool acSkinTrue(void *instance, const MethodInfo *method) {
     return oldSkinHasItem != nullptr ? oldSkinHasItem(instance, method) : false;
 }
 
-void spoofBanned(void *, int, const MethodInfo *) {
-}
-
-Il2CppString *spoofMd5Str(Il2CppString *, const MethodInfo *) {
+Il2CppString *spoofMd5Str(Il2CppString *input, const MethodInfo *method) {
+    if (!gDeviceSpoof.load()) {
+        return origSpoofMd5Str != nullptr ? origSpoofMd5Str(input, method) : Il2CppString::Create("a1b2c3d4e5f60718293a4b5c6d7e8f90");
+    }
     return Il2CppString::Create("a1b2c3d4e5f60718293a4b5c6d7e8f90");
 }
 
-Il2CppString *spoofMd5Obj(void *, bool, const MethodInfo *) {
+Il2CppString *spoofMd5Obj(void *input, bool javaDot, const MethodInfo *method) {
+    if (!gDeviceSpoof.load()) {
+        return origSpoofMd5Obj != nullptr ? origSpoofMd5Obj(input, javaDot, method) : Il2CppString::Create("a1b2c3d4e5f60718293a4b5c6d7e8f90");
+    }
     return Il2CppString::Create("a1b2c3d4e5f60718293a4b5c6d7e8f90");
 }
 
-bool spoofBarkDogEat(const MethodInfo *) {
+bool spoofBarkDogEat(const MethodInfo *method) {
+    if (!gDeviceSpoof.load()) {
+        return origSpoofBarkDogEat != nullptr ? origSpoofBarkDogEat(method) : true;
+    }
     return true;
 }
 
@@ -2825,7 +2946,7 @@ jobject spoofCallObjectV(JNIEnv *env, jobject object, jmethodID mid, va_list arg
 }
 
 void installJniSpoofHooks(JNIEnv *env) {
-    if (gJniSpoofInstalled || env == nullptr) {
+    if (gJniSpoofInstalled.load() || env == nullptr) {
         return;
     }
     jclass secureClass = env->FindClass("android/provider/Settings$Secure");
@@ -2866,11 +2987,11 @@ void installJniSpoofHooks(JNIEnv *env) {
                       reinterpret_cast<void **>(&gOrigCallStaticV));
         }
     }
-    gJniSpoofInstalled = true;
+    gJniSpoofInstalled.store(true);
 }
 
 void installDeviceSpoofHooks() {
-    if (gDeviceSpoofInstalled || !gFunctionsResolved.load()) {
+    if (gDeviceSpoofInstalled.load() || !gFunctionsResolved.load()) {
         return;
     }
     if (gVm != nullptr) {
@@ -2891,7 +3012,7 @@ void installDeviceSpoofHooks() {
     if (barkDog != nullptr) {
         DobbyHook(barkDog, reinterpret_cast<void *>(spoofBarkDogEat), reinterpret_cast<void **>(&origSpoofBarkDogEat));
     }
-    gDeviceSpoofInstalled = true;
+    gDeviceSpoofInstalled.store(true);
 }
 
 }  // namespace
@@ -2989,7 +3110,7 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             if (enabled) requestHooks(kHookMove | kHookLocalUpdate);
             break;
         case FeatureFlySpeed:
-            gFlySpeed.store(value / 10.0f);
+            gFlySpeed.store(value > 1 ? (value - 1) / 10.0f : 0.0f);
             if (value > 0) requestHooks(kHookMove);
             break;
 
@@ -3084,7 +3205,11 @@ void applyFeatureChange(int feature, bool enabled, int value) {
             break;
         case FeatureChams:
             gChams.store(enabled);
-            if (enabled) requestHooks(kHookLocalUpdate | kHookPlayerLate | kHookEnemyLate | kHookBot);
+            if (enabled) {
+                requestHooks(kHookLocalUpdate | kHookPlayerLate | kHookEnemyLate | kHookBot);
+            } else {
+                restoreAllRendererMaterials();
+            }
             break;
         case FeatureDeviceSpoof:
             gDeviceSpoof.store(enabled);
@@ -3125,16 +3250,16 @@ void applyFeatureChange(int feature, bool enabled, int value) {
         case FeatureEspTextColor: setColor(gEspTextColorR, gEspTextColorG, gEspTextColorB, value); return;
         case FeatureEspSkeletonColor: setColor(gEspSkeletonColorR, gEspSkeletonColorG, gEspSkeletonColorB, value); return;
         case FeatureEspThickness: gEspThickness.store(std::max(1, std::min(5, value))); return;
-        case FeatureChamsWalls: gChamsWalls.store(enabled); gHologramMaterial = nullptr; return;
+        case FeatureChamsWalls: gChamsWalls.store(enabled); restoreAllRendererMaterials(); return;
         case FeatureChamsRainbow: gChamsRainbow.store(enabled); return;
-        case FeatureChamsAlpha: gChamsAlpha.store(std::max(10, std::min(100, value))); gHologramMaterial = nullptr; return;
-        case FeatureChamsColor: setColor(gChamsColorR, gChamsColorG, gChamsColorB, value); gHologramMaterial = nullptr; return;
+        case FeatureChamsAlpha: gChamsAlpha.store(std::max(10, std::min(100, value))); restoreAllRendererMaterials(); return;
+        case FeatureChamsColor: setColor(gChamsColorR, gChamsColorG, gChamsColorB, value); restoreAllRendererMaterials(); return;
         case FeatureChamsTeammates: gChamsTeammates.store(enabled); return;
-        case FeatureChamsStyle: gChamsStyle.store(std::max(0, std::min(5, value))); gHologramMaterial = nullptr; return;
-        case FeatureChamsWallColor: setColor(gChamsWallR, gChamsWallG, gChamsWallB, value); gHologramMaterial = nullptr; return;
-        case FeatureChamsShowVisible: gChamsShowVisible.store(enabled); gHologramMaterial = nullptr; return;
-        case FeatureChamsShowWall: gChamsShowWall.store(enabled); gHologramMaterial = nullptr; return;
-        case FeatureChamsGlow: gChamsGlow.store(std::max(0, std::min(100, value))); gHologramMaterial = nullptr; return;
+        case FeatureChamsStyle: gChamsStyle.store(std::max(0, std::min(5, value))); restoreAllRendererMaterials(); return;
+        case FeatureChamsWallColor: setColor(gChamsWallR, gChamsWallG, gChamsWallB, value); restoreAllRendererMaterials(); return;
+        case FeatureChamsShowVisible: gChamsShowVisible.store(enabled); restoreAllRendererMaterials(); return;
+        case FeatureChamsShowWall: gChamsShowWall.store(enabled); restoreAllRendererMaterials(); return;
+        case FeatureChamsGlow: gChamsGlow.store(std::max(0, std::min(100, value))); restoreAllRendererMaterials(); return;
         case FeatureChamsDistance: gChamsDistance.store(std::max(1, std::min(500, value))); return;
         case FeatureRainbowEsp: gRainbowEsp.store(enabled); return;
         case FeatureRainbowSpeed: gRainbowSpeed.store(std::max(1, std::min(10, value))); return;
