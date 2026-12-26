@@ -117,11 +117,12 @@ public class Menu {
     private boolean attached;
     private boolean overlayRequired;
     private boolean wasConnected;
+    private volatile boolean stopped;
 
     private final Runnable statusRunnable = new Runnable() {
         public void run() {
-            if (!attached) return;
-            updateStatus();
+            if (stopped) return;
+            if (attached) updateStatus();
             handler.postDelayed(this, 1200);
         }
     };
@@ -155,6 +156,7 @@ public class Menu {
     }
 
     public void connectServer() {
+        if (stopped) return;
         if (Looper.myLooper() == Looper.getMainLooper()) {
             new Thread(new Runnable() {
                 public void run() {
@@ -524,6 +526,7 @@ public class Menu {
         worker.removeCallbacksAndMessages(Integer.valueOf(def.id));
         Runnable task = new Runnable() {
             public void run() {
+                if (stopped) return;
                 try {
                     Preferences.Changes(ctx, def.id, def.name, intVal, boolVal, null);
                     synchronized (stateLock) {
@@ -593,9 +596,9 @@ public class Menu {
         row.addView(top);
 
         SeekBar bar = new SeekBar(ctx);
+        styleSeekBar(bar);
         bar.setMax(span);
         bar.setProgress(value - min);
-        styleSeekBar(bar);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {
@@ -960,9 +963,9 @@ public class Menu {
             ch.setTypeface(Typeface.DEFAULT_BOLD);
             line.addView(ch, new LinearLayout.LayoutParams(dp(20), WRAP_CONTENT));
             SeekBar bar = new SeekBar(ctx);
+            styleSeekBar(bar);
             bar.setMax(255);
             bar.setProgress(rgb[i]);
-            styleSeekBar(bar);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 public void onStartTrackingTouch(SeekBar s) {}
                 public void onStopTrackingTouch(SeekBar s) {}
@@ -1229,6 +1232,7 @@ public class Menu {
     }
 
     public void onDestroy() {
+        stopped = true;
         handler.removeCallbacks(statusRunnable);
         worker.removeCallbacksAndMessages(null);
         worker.post(new Runnable() {

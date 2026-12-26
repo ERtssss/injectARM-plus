@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -13,6 +14,7 @@
 
 static InjectClientSocket client;
 static std::mutex gClientMutex;
+static std::atomic<bool> gConnected(false);
 
 bool sendOnce(int mode, int value, bool boolean, int intValue = 0) {
     Request request{};
@@ -30,8 +32,7 @@ bool sendOnce(int mode, int value, bool boolean, int intValue = 0) {
 }
 
 bool isSConnected() {
-    std::lock_guard<std::mutex> lock(gClientMutex);
-    return client.connected;
+    return gConnected.load();
 }
 
 int connectLocked() {
@@ -39,13 +40,15 @@ int connectLocked() {
         return 0;
     }
     LOGD("client connecting...");
-    for (int attempt = 0; attempt < 100; attempt++) {
+    for (int attempt = 0; attempt < 20; attempt++) {
         client = InjectClientSocket();
         if (client.Create() && client.Connect() && sendOnce(InitMode, 0, false)) {
+            gConnected.store(true);
             LOGD("client connected attempt=%d", attempt);
             return 0;
         }
         client.Close();
+        gConnected.store(false);
         usleep(100000);
     }
     return -1;
@@ -58,6 +61,7 @@ bool Send(int mode, int value, bool boolean, int intValue) {
     }
     if (!sendOnce(mode, value, boolean, intValue)) {
         client.Close();
+        gConnected.store(false);
         if (connectLocked() != 0) {
             return false;
         }
@@ -77,6 +81,7 @@ void stopClient() {
         sendOnce(StopMode, 0, false);
     }
     client.Close();
+    gConnected.store(false);
 }
 
 bool findLibraryInMaps(const char *name) {
