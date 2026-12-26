@@ -1,22 +1,14 @@
 package com.android.support;
 
-import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
-import android.graphics.Canvas;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.Shader;
-import android.graphics.Typeface;
-import android.graphics.drawable.ClipDrawable;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -38,6 +30,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -52,20 +45,16 @@ public class Menu {
     public static final String TAG = "Mod_Menu";
 
     static final int ACCENT = Color.parseColor("#00D9FF");
-    static final int ACCENT_2 = Color.parseColor("#8B5CF6");
     static final int GREEN = Color.parseColor("#30D158");
     static final int RED = Color.parseColor("#FF453A");
-    static final int WHITE = Color.parseColor("#FFFFFFFF");
-    static final int CARD = Color.parseColor("#F2131320");
-    static final int CARD_PRESSED = Color.parseColor("#FA242436");
-    static final int CARD_ALT = Color.parseColor("#F21A1A28");
-    static final int PANEL = Color.parseColor("#F20A0A10");
+    static final int WHITE = Color.parseColor("#FFFFFF");
+    static final int BG = Color.parseColor("#F20A0A10");
+    static final int HEADER = Color.parseColor("#FF141422");
     static final int TEXT = Color.parseColor("#E8E8F0");
     static final int MUTED = Color.parseColor("#8E8E99");
-    static final int BORDER = Color.parseColor("#2A2A3D");
+    static final int BORDER = Color.parseColor("#28283A");
 
-    static final int MENU_WIDTH = 340;
-    static final int OPEN_SIZE = 52;
+    static final int OPEN_SIZE = 46;
     static final String[] CATEGORIES = {"COMBAT", "VISUALS", "CHAMS", "WEAPONS", "MOVE", "PLAYER"};
     static final int[][] CATEGORY_INDEXES = {
             {11, 21, 23, 24, 27, 30, 31, 32, 33, 34, 48, 49, 8},
@@ -93,21 +82,21 @@ public class Menu {
     private final Map<Integer, Object> state = new LinkedHashMap<>();
     private final Map<Integer, Object> sent = new LinkedHashMap<>();
     private final Object stateLock = new Object();
-    private final Handler handler = new Handler();
-    private final TextView[] navButtons = new TextView[CATEGORIES.length];
+    private final Handler ui = new Handler();
     private final HandlerThread workerThread;
     private final Handler worker;
+    private final TextView[] navButtons = new TextView[CATEGORIES.length];
 
     private FrameLayout rootFrame;
-    private FrameLayout mExpandedContainer;
-    private LinearLayout mExpanded;
-    private LinearLayout mExpandedHeader;
+    private LinearLayout mExpandedContainer;
     private TextView openButton;
+    private LinearLayout header;
     private TextView statusBadge;
-    private LinearLayout tabBar;
     private LinearLayout contentColumn;
-    private TextView glShaderValue;
+    private TextView shaderLabel;
     private int activeCategory = 0;
+    private int panelWidth;
+    private int scrollHeight;
     private WindowManager mWindowManager;
     private WindowManager.LayoutParams vmParams;
     private float lastX, lastY;
@@ -119,11 +108,39 @@ public class Menu {
     private boolean wasConnected;
     private volatile boolean stopped;
 
-    private final Runnable statusRunnable = new Runnable() {
+    private final Runnable pollRunnable = new Runnable() {
         public void run() {
             if (stopped) return;
-            if (attached) updateStatus();
-            handler.postDelayed(this, 1200);
+            final boolean connected;
+            final boolean lib;
+            try {
+                connected = IsConnected();
+                lib = IsGameLibLoaded();
+            } catch (Throwable t) {
+                worker.postDelayed(this, 1500);
+                return;
+            }
+            if (connected && !wasConnected) {
+                wasConnected = true;
+                syncAll();
+            } else if (!connected) {
+                wasConnected = false;
+            }
+            ui.post(new Runnable() {
+                public void run() { applyStatus(connected, lib); }
+            });
+            if (activeCategory == 2 && menuOpen) {
+                final List<String> items = getGlShaderItems();
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (shaderLabel != null) {
+                            int idx = glShaderIndex(items);
+                            shaderLabel.setText(items.get(idx) + " (" + (items.size() - 1) + ")");
+                        }
+                    }
+                });
+            }
+            worker.postDelayed(this, 1200);
         }
     };
 
@@ -133,6 +150,9 @@ public class Menu {
         Preferences.zc01 = context;
         prefs = context.getApplicationContext().getSharedPreferences(
                 context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+        DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        panelWidth = Math.min(dm.widthPixels - dp(16), dp(340));
+        scrollHeight = Math.max(dp(180), Math.min(dm.heightPixels - dp(190), dp(460)));
         String[] list;
         try {
             list = GetFeatureList();
@@ -152,7 +172,7 @@ public class Menu {
         workerThread.start();
         worker = new Handler(workerThread.getLooper());
         buildRoot();
-        handler.post(statusRunnable);
+        worker.post(pollRunnable);
     }
 
     public void connectServer() {
@@ -188,124 +208,86 @@ public class Menu {
         return d;
     }
 
-    private GradientDrawable cardBg() {
-        return rounded(CARD, 12, BORDER, 1);
-    }
-
-    private View accentBar(int heightDp) {
-        View bar = new View(ctx);
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{ACCENT, ACCENT_2});
-        d.setCornerRadius(dp(2));
-        bar.setBackground(d);
-        bar.setLayoutParams(new LinearLayout.LayoutParams(MATCH_PARENT, dp(heightDp)));
-        return bar;
-    }
-
-    private LinearLayout.LayoutParams rowParams() {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-        p.bottomMargin = dp(6);
-        return p;
-    }
-
-    private LinearLayout createRow() {
-        LinearLayout row = new LinearLayout(ctx);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(12), dp(10), dp(12), dp(10));
-        row.setBackground(cardBg());
-        return row;
-    }
-
-    private TextView createLabel(String text, float size) {
+    private TextView label(String text, float size, int color, boolean bold) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
-        tv.setTextColor(TEXT);
+        tv.setTextColor(color);
         tv.setTextSize(size);
         tv.setSingleLine(true);
+        if (bold) tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
         return tv;
+    }
+
+    private View separator() {
+        View v = new View(ctx);
+        v.setBackgroundColor(BORDER);
+        return v;
     }
 
     private void buildRoot() {
         rootFrame = new FrameLayout(ctx);
-        mExpandedContainer = new FrameLayout(ctx);
-        mExpandedContainer.setVisibility(View.GONE);
-        mExpandedContainer.setLayoutParams(new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
-        mExpanded = new LinearLayout(ctx);
-        mExpanded.setOrientation(LinearLayout.VERTICAL);
-        mExpanded.setBackground(rounded(PANEL, 18, BORDER, 1));
-        mExpanded.setElevation(dp(10));
-        mExpandedContainer.addView(mExpanded, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-
-        buildHeader();
-        buildTabs();
-
-        ScrollView scrollView = new ScrollView(ctx);
-        scrollView.setVerticalScrollBarEnabled(false);
-        contentColumn = new LinearLayout(ctx);
-        contentColumn.setOrientation(LinearLayout.VERTICAL);
-        contentColumn.setPadding(dp(10), dp(4), dp(10), dp(10));
-        scrollView.addView(contentColumn, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        mExpanded.addView(scrollView, new LinearLayout.LayoutParams(MATCH_PARENT, dp(460)));
-
-        buildFooter();
-
-        FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT);
-        ep.topMargin = dp(OPEN_SIZE + 8);
-        mExpandedContainer.setLayoutParams(ep);
-        rootFrame.addView(mExpandedContainer);
-
-        openButton = new TextView(ctx);
+        openButton = label("◈", 18f, ACCENT, true);
         openButton.setGravity(Gravity.CENTER);
-        openButton.setText("◈");
-        openButton.setTextColor(ACCENT);
-        openButton.setTextSize(20f);
         openButton.setIncludeFontPadding(false);
-        openButton.setBackground(rounded(CARD, 26, BORDER, 1));
-        openButton.setElevation(dp(6));
+        openButton.setBackground(rounded(BG, 23, BORDER, 1));
         FrameLayout.LayoutParams op = new FrameLayout.LayoutParams(dp(OPEN_SIZE), dp(OPEN_SIZE));
         op.gravity = Gravity.TOP | Gravity.START;
         rootFrame.addView(openButton, op);
 
-        View.OnTouchListener handle = handleTouch();
-        openButton.setOnTouchListener(handle);
-        mExpandedHeader.setOnTouchListener(handle);
-        mExpandedContainer.setClickable(false);
+        mExpandedContainer = new LinearLayout(ctx);
+        mExpandedContainer.setOrientation(LinearLayout.VERTICAL);
+        mExpandedContainer.setBackground(rounded(BG, 10, BORDER, 1));
+        mExpandedContainer.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(panelWidth, WRAP_CONTENT);
+        ep.topMargin = dp(OPEN_SIZE + 6);
+        rootFrame.addView(mExpandedContainer, ep);
+
+        buildHeader();
+        buildTabs();
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.setVerticalScrollBarEnabled(false);
+        contentColumn = new LinearLayout(ctx);
+        contentColumn.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(contentColumn, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        mExpandedContainer.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, scrollHeight));
+        mExpandedContainer.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
+        buildFooter();
+
+        View.OnTouchListener drag = dragTouch();
+        openButton.setOnTouchListener(drag);
+        header.setOnTouchListener(drag);
 
         selectCategory(0);
     }
 
     private void buildHeader() {
-        mExpandedHeader = new LinearLayout(ctx);
-        mExpandedHeader.setOrientation(LinearLayout.HORIZONTAL);
-        mExpandedHeader.setGravity(Gravity.CENTER_VERTICAL);
-        mExpandedHeader.setPadding(dp(14), dp(12), dp(12), dp(10));
+        header = new LinearLayout(ctx);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(HEADER);
+        header.setPadding(dp(10), dp(8), dp(8), dp(8));
 
         LinearLayout titles = new LinearLayout(ctx);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = createLabel("OBSIDIAN", 18f);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setLetterSpacing(0.04f);
+        TextView title = label("OBSIDIAN", 15f, ACCENT, true);
+        TextView sub = label("INJECTARM+ MOD MENU", 8.5f, MUTED, false);
         titles.addView(title);
-
-        TextView sub = createLabel("INJECTARM+  •  MOD MENU", 9f);
-        sub.setTextColor(MUTED);
-        sub.setLetterSpacing(0.06f);
         titles.addView(sub);
-        mExpandedHeader.addView(titles, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        header.addView(titles, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
-        statusBadge = new TextView(ctx);
-        statusBadge.setText("● WAIT");
-        statusBadge.setTextColor(MUTED);
-        statusBadge.setTextSize(9.5f);
-        statusBadge.setTypeface(Typeface.DEFAULT_BOLD);
-        statusBadge.setPadding(dp(8), dp(4), dp(8), dp(4));
-        statusBadge.setBackground(rounded(BORDER, 8, 0, 0));
-        mExpandedHeader.addView(statusBadge);
-        mExpanded.addView(mExpandedHeader);
+        statusBadge = label("WAIT", 9f, MUTED, true);
+        statusBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
+        header.addView(statusBadge);
 
-        mExpanded.addView(accentBar(2));
+        TextView close = label("✕", 15f, MUTED, true);
+        close.setPadding(dp(8), 0, dp(4), 0);
+        close.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { collapseMenu(); }
+        });
+        header.addView(close);
+        mExpandedContainer.addView(header);
+        mExpandedContainer.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
 
         try {
             Init(ctx, title, sub);
@@ -315,55 +297,41 @@ public class Menu {
     }
 
     private void buildTabs() {
-        tabBar = new LinearLayout(ctx);
-        tabBar.setOrientation(LinearLayout.HORIZONTAL);
-        tabBar.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout tabs = new LinearLayout(ctx);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setBackgroundColor(HEADER);
         for (int i = 0; i < CATEGORIES.length; i++) {
             final int idx = i;
-            TextView tab = new TextView(ctx);
-            tab.setText(CATEGORIES[i]);
+            TextView tab = label(CATEGORIES[i], 8.5f, MUTED, true);
             tab.setGravity(Gravity.CENTER);
-            tab.setTextSize(8.5f);
-            tab.setTypeface(Typeface.DEFAULT_BOLD);
-            tab.setSingleLine(true);
-            tab.setPadding(dp(2), dp(7), dp(2), dp(7));
+            tab.setPadding(dp(1), dp(8), dp(1), dp(8));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
-            p.rightMargin = dp(2);
             tab.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { selectCategory(idx); }
             });
-            tabBar.addView(tab, p);
+            tabs.addView(tab, p);
             navButtons[i] = tab;
         }
-        mExpanded.addView(tabBar);
-        mExpanded.addView(accentBar(1));
+        mExpandedContainer.addView(tabs);
+        mExpandedContainer.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
     }
 
     private void buildFooter() {
         LinearLayout footer = new LinearLayout(ctx);
         footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setPadding(dp(10), dp(8), dp(10), dp(10));
+        footer.setBackgroundColor(HEADER);
+        footer.setPadding(dp(4), dp(2), dp(4), dp(2));
         footer.addView(footerButton("SHADERS", -300), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
         footer.addView(footerButton("LOGS", -302), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        footer.addView(footerButton("CLOSE", -999), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        mExpanded.addView(footer);
+        mExpandedContainer.addView(footer);
     }
 
     private TextView footerButton(String text, final int action) {
-        TextView tv = new TextView(ctx);
-        tv.setText(text);
-        tv.setTextColor(ACCENT);
-        tv.setTextSize(9.5f);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView tv = label(text, 9.5f, ACCENT, true);
         tv.setGravity(Gravity.CENTER);
-        tv.setSingleLine(true);
-        tv.setPadding(dp(4), dp(8), dp(4), dp(8));
-        tv.setBackground(rounded(CARD_ALT, 9, BORDER, 1));
+        tv.setPadding(dp(4), dp(7), dp(4), dp(7));
         tv.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (action == -999) collapseMenu();
-                else handleButton(action);
-            }
+            public void onClick(View v) { handleButton(action); }
         });
         return tv;
     }
@@ -371,56 +339,30 @@ public class Menu {
     private void selectCategory(int category) {
         activeCategory = category;
         for (int i = 0; i < navButtons.length; i++) {
-            boolean active = i == category;
-            navButtons[i].setBackground(active ? rounded(CARD, 9, ACCENT, 1) : rounded(0x00000000, 9, 0, 0));
-            navButtons[i].setTextColor(active ? ACCENT : MUTED);
+            navButtons[i].setTextColor(i == category ? ACCENT : MUTED);
+            navButtons[i].setBackgroundColor(i == category ? Color.parseColor("#1A2636") : Color.TRANSPARENT);
         }
         contentColumn.removeAllViews();
-        glShaderValue = null;
-        int[] wanted = CATEGORY_INDEXES[category];
-        for (int id : wanted) {
+        shaderLabel = null;
+        for (int id : CATEGORY_INDEXES[category]) {
             FeatureDef def = defs.get(id);
             if (def != null) renderFeature(def);
         }
-        if (activeCategory == 2) refreshGlShaderView();
-        updateStatus();
+        if (activeCategory == 2) {
+            final List<String> items = getGlShaderItems();
+            if (shaderLabel != null) {
+                shaderLabel.setText(items.get(glShaderIndex(items)) + " (" + (items.size() - 1) + ")");
+            }
+        }
     }
 
-    private void updateStatus() {
-        boolean connected = false;
-        boolean lib = false;
-        try {
-            connected = IsConnected();
-            lib = IsGameLibLoaded();
-        } catch (Throwable ignored) {}
-        if (connected && !wasConnected) {
-            wasConnected = true;
-            syncAll();
-        } else if (!connected) {
-            wasConnected = false;
-        }
-        String label;
-        int color;
-        int bg;
-        if (connected && lib) {
-            label = "● LIVE";
-            color = GREEN;
-            bg = Color.parseColor("#1A3A26");
-        } else if (connected) {
-            label = "● LINK";
-            color = ACCENT;
-            bg = Color.parseColor("#12313C");
-        } else {
-            label = "● WAIT";
-            color = MUTED;
-            bg = BORDER;
-        }
-        if (!label.contentEquals(statusBadge.getText())) {
-            statusBadge.setText(label);
+    private void applyStatus(boolean connected, boolean lib) {
+        String text = connected && lib ? "LIVE" : connected ? "LINK" : "WAIT";
+        int color = connected && lib ? GREEN : connected ? ACCENT : MUTED;
+        if (!text.contentEquals(statusBadge.getText())) {
+            statusBadge.setText(text);
             statusBadge.setTextColor(color);
-            statusBadge.setBackground(rounded(bg, 8, 0, 0));
         }
-        if (activeCategory == 2 && menuOpen) refreshGlShaderView();
     }
 
     private static FeatureDef parseFeature(int id, String raw) {
@@ -489,7 +431,6 @@ public class Menu {
         synchronized (stateLock) {
             state.put(def.id, value);
         }
-        String key = String.valueOf(def.id);
         if (def.type.equals("Toggle")) {
             Preferences.with(ctx).writeBoolean(def.id, (Boolean) value);
         } else {
@@ -501,12 +442,10 @@ public class Menu {
     private void syncAll() {
         int order = 0;
         synchronized (stateLock) {
-            for (Map.Entry<Integer, FeatureDef> e : defs.entrySet()) {
-                FeatureDef def = e.getValue();
+            for (FeatureDef def : defs.values()) {
                 Object val = state.get(def.id);
-                Object last = sent.get(def.id);
-                if (val != null && !val.equals(last)) {
-                    syncFeature(def, val, order * 8L);
+                if (val != null && !val.equals(sent.get(def.id))) {
+                    syncFeature(def, val, order * 6L);
                 }
                 order++;
             }
@@ -547,56 +486,59 @@ public class Menu {
             else if (def.type.equals("Spinner")) addSpinner(def);
             else if (def.type.equals("ColorPicker")) addColorRow(def);
             else if (def.type.equals("Button")) addButtonRow(def);
+            contentColumn.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, 1));
         } catch (Throwable t) {
             Log.e(TAG, "render err " + def.id + " " + def.name, t);
         }
     }
 
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(8), dp(10), dp(8));
+        return row;
+    }
+
     private void addSwitch(final FeatureDef def) {
-        final LinearLayout row = createRow();
-        final TextView label = createLabel(def.name, 13f);
-        row.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-
-        final ObsidianSwitch sw = new ObsidianSwitch(ctx);
-        boolean initial = (Boolean) currentValue(def.id);
-        sw.setChecked(initial, false, false);
-        row.addView(sw, new LinearLayout.LayoutParams(dp(46), dp(26)));
-
-        View.OnClickListener toggle = new View.OnClickListener() {
-            public void onClick(View v) { sw.toggle(); }
-        };
-        row.setOnClickListener(toggle);
-        label.setOnClickListener(toggle);
-        sw.setOnChangeListener(new ObsidianSwitch.OnChange() {
-            public void onChange(boolean on) { updateValue(def, on, 0); }
+        LinearLayout row = row();
+        row.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        final Switch sw = new Switch(ctx);
+        sw.setThumbTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{ACCENT, MUTED}));
+        sw.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{Color.parseColor("#164A5C"), Color.parseColor("#33334A")}));
+        sw.setChecked((Boolean) currentValue(def.id));
+        sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            public void onCheckedChanged(android.widget.CompoundButton button, boolean on) {
+                updateValue(def, on, 0);
+            }
         });
-        row.setOnTouchListener(rowPress());
-        contentColumn.addView(row, rowParams());
+        row.addView(sw);
+        contentColumn.addView(row);
     }
 
     private void addSeekBar(final FeatureDef def) {
         int value = (Integer) currentValue(def.id);
         final int min = def.min;
         final int span = def.max - def.min;
-
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(12), dp(9), dp(12), dp(7));
-        row.setBackground(cardBg());
+        row.setPadding(dp(10), dp(7), dp(10), dp(5));
 
         LinearLayout top = new LinearLayout(ctx);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(createLabel(def.name, 13f), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        final TextView val = new TextView(ctx);
-        val.setText(String.valueOf(value));
-        val.setTextColor(ACCENT);
-        val.setTextSize(12f);
-        val.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        top.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        final TextView val = label(String.valueOf(value), 12f, ACCENT, true);
+        val.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
         top.addView(val);
         row.addView(top);
 
         SeekBar bar = new SeekBar(ctx);
-        styleSeekBar(bar);
+        bar.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        bar.setThumbTintList(ColorStateList.valueOf(ACCENT));
         bar.setMax(span);
         bar.setProgress(value - min);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -608,11 +550,11 @@ public class Menu {
                 if (!fromUser) return;
                 int v = min + progress;
                 val.setText(String.valueOf(v));
-                updateValue(def, v, 100);
+                updateValue(def, v, 80);
             }
         });
         row.addView(bar, new LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        contentColumn.addView(row, rowParams());
+        contentColumn.addView(row);
     }
 
     private int defaultSeek(int id, int min, int max) {
@@ -643,26 +585,13 @@ public class Menu {
     private void addSpinner(final FeatureDef def) {
         final List<String> options = new ArrayList<>();
         for (String o : def.options) options.add(o);
-        final LinearLayout row = createRow();
-        row.addView(createLabel(def.name, 13f), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-
-        final TextView value = new TextView(ctx);
-        value.setTextColor(ACCENT);
-        value.setTextSize(12f);
-        value.setSingleLine(true);
-        TextView caret = new TextView(ctx);
-        caret.setText("▾");
-        caret.setTextColor(MUTED);
-        caret.setTextSize(13f);
-        caret.setPadding(dp(6), 0, 0, 0);
-        LinearLayout right = new LinearLayout(ctx);
-        right.setGravity(Gravity.CENTER_VERTICAL);
-        right.addView(value);
-        right.addView(caret);
-        row.addView(right);
-
+        final LinearLayout row = row();
+        row.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        final TextView val = label(options.get((Integer) currentValue(def.id)), 12f, ACCENT, false);
+        val.setPadding(dp(6), 0, 0, 0);
+        row.addView(val);
+        row.addView(label("▾", 12f, MUTED, false));
         final int[] selected = {(Integer) currentValue(def.id)};
-        value.setText(options.get(selected[0]));
         row.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 AlertDialog.Builder b = dialogBuilder();
@@ -670,7 +599,7 @@ public class Menu {
                 b.setSingleChoiceItems(options.toArray(new String[0]), selected[0], new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         selected[0] = which;
-                        value.setText(options.get(which));
+                        val.setText(options.get(which));
                         updateValue(def, which, 0);
                         d.dismiss();
                     }
@@ -679,8 +608,7 @@ public class Menu {
                 showDialog(b.create());
             }
         });
-        row.setOnTouchListener(rowPress());
-        contentColumn.addView(row, rowParams());
+        contentColumn.addView(row);
     }
 
     private int defaultColor(int id) {
@@ -690,28 +618,21 @@ public class Menu {
     }
 
     private void addColorRow(final FeatureDef def) {
-        int packed = (Integer) currentValue(def.id);
-        int rgb = packed & 0xFFFFFF;
-        final LinearLayout row = createRow();
-        row.addView(createLabel(def.name, 13f), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-
-        final TextView hex = new TextView(ctx);
-        hex.setText(String.format("#%02X%02X%02X", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
-        hex.setTextColor(MUTED);
-        hex.setTextSize(10f);
-        hex.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        int rgb = ((Integer) currentValue(def.id)) & 0xFFFFFF;
+        final LinearLayout row = row();
+        row.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        final TextView hex = label(String.format("#%02X%02X%02X", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF),
+                10f, MUTED, false);
+        hex.setTypeface(android.graphics.Typeface.MONOSPACE);
         hex.setPadding(0, 0, dp(8), 0);
         row.addView(hex);
-
         final View swatch = new View(ctx);
-        swatch.setBackground(rounded(0xFF000000 | rgb, 8, BORDER, 1));
-        row.addView(swatch, new LinearLayout.LayoutParams(dp(28), dp(28)));
-
+        swatch.setBackground(rounded(0xFF000000 | rgb, 4, BORDER, 1));
+        row.addView(swatch, new LinearLayout.LayoutParams(dp(24), dp(24)));
         row.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { showColorDialog(def, swatch, hex); }
         });
-        row.setOnTouchListener(rowPress());
-        contentColumn.addView(row, rowParams());
+        contentColumn.addView(row);
     }
 
     private void addButtonRow(final FeatureDef def) {
@@ -719,40 +640,45 @@ public class Menu {
             addShaderSelector();
             return;
         }
-        LinearLayout row = createRow();
-        TextView label = createLabel(def.name, 13f);
-        label.setTextColor(ACCENT);
-        label.setTypeface(Typeface.DEFAULT_BOLD);
-        row.addView(label, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        LinearLayout row = row();
+        row.addView(label(def.name, 12.5f, ACCENT, true));
         row.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { handleButton(def.id); }
         });
-        row.setOnTouchListener(rowPress());
-        contentColumn.addView(row, rowParams());
+        contentColumn.addView(row);
+    }
+
+    private void addShaderSelector() {
+        final LinearLayout row = row();
+        row.addView(label("GL shader", 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        shaderLabel = label("Auto", 11.5f, ACCENT, false);
+        row.addView(shaderLabel);
+        final List<String> items = getGlShaderItems();
+        shaderLabel.setText(items.get(glShaderIndex(items)) + " (" + (items.size() - 1) + ")");
+        row.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                final List<String> current = getGlShaderItems();
+                AlertDialog.Builder b = dialogBuilder();
+                b.setTitle("GL shader (" + (current.size() - 1) + ")");
+                b.setSingleChoiceItems(current.toArray(new String[0]), glShaderIndex(current),
+                        new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int which) {
+                                updateValue(defs.get(70), which, 0);
+                                shaderLabel.setText(current.get(which) + " (" + (current.size() - 1) + ")");
+                                d.dismiss();
+                            }
+                        });
+                b.setNegativeButton("Cancel", null);
+                showDialog(b.create());
+            }
+        });
+        contentColumn.addView(row);
     }
 
     private void handleButton(int id) {
-        if (id == -300) showGlShadersDialog();
-        else if (id == -301) refreshGlShaderView();
-        else if (id == -302 || id == -4) showLogsDialog();
-    }
-
-    private void styleSeekBar(SeekBar bar) {
-        if (Build.VERSION.SDK_INT < 21) return;
-        GradientDrawable track = new GradientDrawable();
-        track.setShape(GradientDrawable.RECTANGLE);
-        track.setCornerRadius(dp(3));
-        track.setColor(BORDER);
-        GradientDrawable fill = rounded(ACCENT, 3, 0, 0);
-        ClipDrawable clip = new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL);
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{track, clip});
-        ld.setId(0, android.R.id.background);
-        ld.setId(1, android.R.id.progress);
-        bar.setProgressDrawable(ld);
-        GradientDrawable thumb = rounded(WHITE, 9, ACCENT, 2);
-        thumb.setSize(dp(18), dp(18));
-        bar.setThumb(thumb);
-        bar.setThumbOffset(dp(2));
+        if (id == -300) showTextDialog("GL shader uniforms", getGlShaderItems().toString());
+        else if (id == -301) {}
+        else if (id == -302 || id == -4) showTextDialog("Diagnostics", getLogsSafe());
     }
 
     private AlertDialog.Builder dialogBuilder() {
@@ -769,6 +695,19 @@ public class Menu {
         } catch (Throwable t) {
             Log.e(TAG, "dialog err", t);
         }
+    }
+
+    private void showTextDialog(String title, String body) {
+        TextView tv = label(body == null ? "" : body, 9.5f, TEXT, false);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setPadding(dp(10), dp(10), dp(10), dp(10));
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(tv);
+        AlertDialog.Builder b = dialogBuilder();
+        b.setTitle(title);
+        b.setView(sv);
+        b.setPositiveButton("Close", null);
+        showDialog(b.create());
     }
 
     private List<String> getGlShaderItems() {
@@ -790,7 +729,6 @@ public class Menu {
         java.io.File[] candidates = {
                 new java.io.File(ctx.getCacheDir(), "gl_shaders.txt"),
                 new java.io.File("/data/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"),
-                new java.io.File("/storage/emulated/0/Android/data/com.onebitmonochrome.blacksbbox/cache/gl_shaders.txt"),
                 new java.io.File("/storage/emulated/0/Download/injectarm_gl_shaders.txt")
         };
         for (java.io.File c : candidates) {
@@ -815,155 +753,42 @@ public class Menu {
         return (sel >= 0 && sel < items.size()) ? sel : 0;
     }
 
-    private void refreshGlShaderView() {
-        if (glShaderValue == null) return;
-        List<String> items = getGlShaderItems();
-        glShaderValue.setText(items.get(glShaderIndex(items)) + " (" + (items.size() - 1) + ")");
-    }
-
-    private void addShaderSelector() {
-        defs.get(70).options = new String[]{"Auto"};
-        final LinearLayout row = createRow();
-        row.addView(createLabel("GL shader", 13f), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        glShaderValue = new TextView(ctx);
-        glShaderValue.setTextColor(ACCENT);
-        glShaderValue.setTextSize(11.5f);
-        glShaderValue.setSingleLine(true);
-        row.addView(glShaderValue);
-        refreshGlShaderView();
-        row.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                final List<String> items = getGlShaderItems();
-                AlertDialog.Builder b = dialogBuilder();
-                b.setTitle("GL shader (" + (items.size() - 1) + ")");
-                b.setSingleChoiceItems(items.toArray(new String[0]), glShaderIndex(items), new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int which) {
-                        updateValue(defs.get(70), which, 0);
-                        refreshGlShaderView();
-                        d.dismiss();
-                    }
-                });
-                b.setNeutralButton("Refresh", null);
-                b.setNegativeButton("Cancel", null);
-                final AlertDialog d = b.create();
-                showDialog(d);
-                d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) { refreshGlShaderView(); }
-                });
-            }
-        });
-        row.setOnTouchListener(rowPress());
-        contentColumn.addView(row, rowParams());
-    }
-
-    private void showGlShadersDialog() {
-        final TextView tv = new TextView(ctx);
-        tv.setTextColor(TEXT);
-        tv.setTextSize(10f);
-        tv.setTypeface(Typeface.MONOSPACE);
-        tv.setPadding(dp(12), dp(12), dp(12), dp(12));
-        ScrollView sv = new ScrollView(ctx);
-        sv.addView(tv);
-        AlertDialog.Builder b = dialogBuilder();
-        b.setTitle("GL shader uniforms");
-        b.setView(sv);
-        b.setPositiveButton("Refresh", null);
-        b.setNegativeButton("Close", null);
-        final AlertDialog d = b.create();
-        d.setOnShowListener(new DialogInterface.OnShowListener() {
-            public void onShow(DialogInterface ignored) { reloadShaders(tv); }
-        });
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { reloadShaders(tv); }
-        });
-        showDialog(d);
-    }
-
-    private void reloadShaders(TextView tv) {
-        try {
-            String s = top.niunaijun.blackbox.core.NativeCore.getGlShaders();
-            tv.setText((s == null || s.isEmpty()) ? "(no shaders captured yet)" : s);
-        } catch (Throwable t) {
-            tv.setText(String.valueOf(t));
-        }
-    }
-
-    private void showLogsDialog() {
-        final TextView tv = new TextView(ctx);
-        tv.setTextColor(TEXT);
-        tv.setTextSize(9f);
-        tv.setTypeface(Typeface.MONOSPACE);
-        tv.setPadding(dp(10), dp(10), dp(10), dp(10));
-        ScrollView sv = new ScrollView(ctx);
-        sv.addView(tv);
-        AlertDialog.Builder b = dialogBuilder();
-        b.setTitle("Diagnostics");
-        b.setView(sv);
-        b.setPositiveButton("Refresh", null);
-        b.setNegativeButton("Close", null);
-        final AlertDialog d = b.create();
-        d.setOnShowListener(new DialogInterface.OnShowListener() {
-            public void onShow(DialogInterface ignored) { tv.setText(getLogsSafe()); }
-        });
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { tv.setText(getLogsSafe()); }
-        });
-        showDialog(d);
-    }
-
     private void showColorDialog(final FeatureDef def, final View swatch, final TextView hexLabel) {
-        int initial = (Integer) currentValue(def.id) & 0xFFFFFF;
-        final float[] hsv = new float[3];
-        Color.colorToHSV(Color.rgb((initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF), hsv);
-        final int[] rgb = {(initial >> 16) & 0xFF, (initial >> 8) & 0xFF, initial & 0xFF};
+        final int[] rgb = new int[3];
+        int packed = (Integer) currentValue(def.id) & 0xFFFFFF;
+        rgb[0] = (packed >> 16) & 0xFF;
+        rgb[1] = (packed >> 8) & 0xFF;
+        rgb[2] = packed & 0xFF;
         final boolean[] updating = {false};
 
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
 
-        final TextView preview = new TextView(ctx);
-        preview.setGravity(Gravity.CENTER);
-        preview.setTextSize(14f);
-        preview.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        card.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(48)));
-
-        final ColorWheelView wheel = new ColorWheelView(ctx, dp(210));
-        LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(dp(210), dp(210));
-        wp.gravity = Gravity.CENTER_HORIZONTAL;
-        wp.topMargin = dp(10);
-        card.addView(wheel, wp);
+        final View preview = new View(ctx);
+        preview.setBackground(rounded(0xFF000000 | packed, 6, BORDER, 1));
+        card.addView(preview, new LinearLayout.LayoutParams(MATCH_PARENT, dp(36)));
 
         final EditText hexInput = new EditText(ctx);
         hexInput.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
         hexInput.setSingleLine(true);
         hexInput.setGravity(Gravity.CENTER);
         hexInput.setTextColor(TEXT);
-        hexInput.setTextSize(13f);
-        hexInput.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         hexInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
-        hexInput.setBackground(rounded(CARD_ALT, 9, BORDER, 1));
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(dp(120), WRAP_CONTENT);
-        hp.gravity = Gravity.CENTER_HORIZONTAL;
-        hp.topMargin = dp(10);
-        card.addView(hexInput, hp);
+        hexInput.setBackground(rounded(Color.parseColor("#1A1A28"), 6, BORDER, 1));
+        card.addView(hexInput, new LinearLayout.LayoutParams(dp(120), WRAP_CONTENT, 1f));
 
         final TextView[] values = new TextView[3];
         final SeekBar[] bars = new SeekBar[3];
-        String[] channelNames = {"R", "G", "B"};
+        String[] names = {"R", "G", "B"};
         for (int i = 0; i < 3; i++) {
             final int c = i;
             LinearLayout line = new LinearLayout(ctx);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(0, dp(6), 0, 0);
-            TextView ch = new TextView(ctx);
-            ch.setText(channelNames[i]);
-            ch.setTextColor(TEXT);
-            ch.setTextSize(12f);
-            ch.setTypeface(Typeface.DEFAULT_BOLD);
-            line.addView(ch, new LinearLayout.LayoutParams(dp(20), WRAP_CONTENT));
+            line.addView(label(names[i], 12f, TEXT, true), new LinearLayout.LayoutParams(dp(18), WRAP_CONTENT));
             SeekBar bar = new SeekBar(ctx);
-            styleSeekBar(bar);
+            bar.setProgressTintList(ColorStateList.valueOf(ACCENT));
+            bar.setThumbTintList(ColorStateList.valueOf(ACCENT));
             bar.setMax(255);
             bar.setProgress(rgb[i]);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -973,31 +798,16 @@ public class Menu {
                     if (!fromUser || updating[0]) return;
                     rgb[c] = v;
                     values[c].setText(String.valueOf(v));
-                    Color.colorToHSV(Color.rgb(rgb[0], rgb[1], rgb[2]), hsv);
-                    wheel.setHsv(hsv[0]);
-                    wheel.setSatVal(hsv[1], hsv[2]);
                     setHexText(hexInput, rgb);
-                    applyPreview(preview, rgb);
+                    preview.setBackground(rounded(colorOf(rgb), 6, BORDER, 1));
                 }
             });
             line.addView(bar, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-            values[i] = new TextView(ctx);
-            values[i].setText(String.valueOf(rgb[i]));
-            values[i].setTextColor(MUTED);
-            values[i].setTextSize(11f);
-            values[i].setTypeface(Typeface.MONOSPACE);
-            line.addView(values[i], new LinearLayout.LayoutParams(dp(30), WRAP_CONTENT));
+            values[i] = label(String.valueOf(rgb[i]), 11f, MUTED, false);
+            line.addView(values[i], new LinearLayout.LayoutParams(dp(28), WRAP_CONTENT));
             bars[i] = bar;
             card.addView(line);
         }
-
-        wheel.setOnChange(new ColorWheelView.OnChange() {
-            public void onChange(float hue, float sat, float val) {
-                hsv[0] = hue; hsv[1] = sat; hsv[2] = val;
-                int packed = Color.HSVToColor(hsv);
-                syncRgb(packed, rgb, values, bars, hexInput, preview, updating);
-            }
-        });
         hexInput.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
@@ -1007,49 +817,31 @@ public class Menu {
                     String t = s.toString().trim();
                     if (!t.startsWith("#")) t = "#" + t;
                     if (t.length() != 7) return;
-                    int packed = Color.parseColor(t);
-                    syncRgb(packed & 0xFFFFFF, rgb, values, bars, hexInput, preview, updating);
-                } catch (Throwable ignored) {}
+                    int p = Color.parseColor(t);
+                    updating[0] = true;
+                    rgb[0] = (p >> 16) & 0xFF;
+                    rgb[1] = (p >> 8) & 0xFF;
+                    rgb[2] = p & 0xFF;
+                    for (int i = 0; i < 3; i++) {
+                        bars[i].setProgress(rgb[i]);
+                        values[i].setText(String.valueOf(rgb[i]));
+                    }
+                    preview.setBackground(rounded(p, 6, BORDER, 1));
+                    updating[0] = false;
+                } catch (Throwable ignored) {
+                    updating[0] = false;
+                }
             }
         });
-
-        LinearLayout presets = new LinearLayout(ctx);
-        presets.setGravity(Gravity.CENTER);
-        presets.setPadding(0, dp(10), 0, dp(2));
-        int[] palette = {ACCENT, ACCENT_2, GREEN, 0xFF9F0A, RED, 0x64D2FF, 0xE8E8F0};
-        for (int p : palette) {
-            final int color = p;
-            View chip = new View(ctx);
-            chip.setBackground(rounded(color, 12, BORDER, 1));
-            chip.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    int r = (color >> 16) & 0xFF;
-                    int g = (color >> 8) & 0xFF;
-                    int b = color & 0xFF;
-                    Color.colorToHSV(Color.rgb(r, g, b), hsv);
-                    wheel.setHsv(hsv[0]);
-                    wheel.setSatVal(hsv[1], hsv[2]);
-                    syncRgb(color, rgb, values, bars, hexInput, preview, updating);
-                }
-            });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(26), dp(26));
-            cp.rightMargin = dp(6);
-            presets.addView(chip, cp);
-        }
-        card.addView(presets);
-
-        wheel.setHsv(hsv[0]);
-        wheel.setSatVal(hsv[1], hsv[2]);
-        applyPreview(preview, rgb);
 
         AlertDialog.Builder b = dialogBuilder();
         b.setTitle(def.name);
         b.setView(card);
         b.setPositiveButton("Apply", new DialogInterface.OnClickListener() {
             public void onClick(DialogInterface d, int which) {
-                int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
-                updateValue(def, 0x01000000 | packed, 0);
-                swatch.setBackground(rounded(0xFF000000 | packed, 8, BORDER, 1));
+                int p = colorOf(rgb);
+                updateValue(def, 0x01000000 | p, 0);
+                swatch.setBackground(rounded(0xFF000000 | p, 4, BORDER, 1));
                 hexLabel.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
             }
         });
@@ -1057,19 +849,8 @@ public class Menu {
         showDialog(b.create());
     }
 
-    private void syncRgb(int packed, int[] rgb, TextView[] values, SeekBar[] bars,
-                         EditText hexInput, TextView preview, boolean[] updating) {
-        updating[0] = true;
-        rgb[0] = (packed >> 16) & 0xFF;
-        rgb[1] = (packed >> 8) & 0xFF;
-        rgb[2] = packed & 0xFF;
-        for (int i = 0; i < 3; i++) {
-            values[i].setText(String.valueOf(rgb[i]));
-            bars[i].setProgress(rgb[i]);
-        }
-        setHexText(hexInput, rgb);
-        applyPreview(preview, rgb);
-        updating[0] = false;
+    private int colorOf(int[] rgb) {
+        return (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
     }
 
     private void setHexText(EditText input, int[] rgb) {
@@ -1077,27 +858,7 @@ public class Menu {
         if (!text.contentEquals(input.getText())) input.setText(text);
     }
 
-    private void applyPreview(TextView preview, int[] rgb) {
-        int packed = (rgb[0] << 16) | (rgb[1] << 8) | rgb[2];
-        preview.setBackground(rounded(0xFF000000 | packed, 10, BORDER, 1));
-        preview.setText(String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2]));
-        double lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255.0;
-        preview.setTextColor(lum > 0.6 ? Color.parseColor("#1C1C1E") : WHITE);
-    }
-
-    private View.OnTouchListener rowPress() {
-        return new View.OnTouchListener() {
-            @SuppressLint("ClickableViewAccessibility")
-            public boolean onTouch(View v, MotionEvent e) {
-                if (v instanceof LinearLayout) {
-                    v.setBackground(e.getAction() == MotionEvent.ACTION_DOWN ? rounded(CARD_PRESSED, 12, ACCENT, 1) : cardBg());
-                }
-                return false;
-            }
-        };
-    }
-
-    private View.OnTouchListener handleTouch() {
+    private View.OnTouchListener dragTouch() {
         return new View.OnTouchListener() {
             @SuppressLint("ClickableViewAccessibility")
             public boolean onTouch(View v, MotionEvent event) {
@@ -1109,7 +870,6 @@ public class Menu {
                         initialX = vmParams.x;
                         initialY = vmParams.y;
                         isDragging = false;
-                        v.setPressed(true);
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         float dx = event.getRawX() - lastX;
@@ -1123,22 +883,16 @@ public class Menu {
                         }
                         return true;
                     case MotionEvent.ACTION_UP:
-                        v.setPressed(false);
-                        if (!isDragging) {
-                            if (v == openButton) {
-                                if (menuOpen) collapseMenu();
-                                else expandMenu();
-                            } else {
-                                collapseMenu();
-                            }
-                        } else {
+                        if (isDragging) {
                             clampPosition();
                             try { mWindowManager.updateViewLayout(rootFrame, vmParams); } catch (Throwable ignored) {}
+                        } else if (v == openButton) {
+                            if (menuOpen) collapseMenu();
+                            else expandMenu();
                         }
                         isDragging = false;
                         return true;
                     case MotionEvent.ACTION_CANCEL:
-                        v.setPressed(false);
                         isDragging = false;
                         return true;
                 }
@@ -1150,8 +904,8 @@ public class Menu {
     private void clampPosition() {
         if (vmParams == null) return;
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-        int w = rootFrame.getWidth() > 0 ? rootFrame.getWidth() : dp(MENU_WIDTH);
-        int h = rootFrame.getHeight() > 0 ? rootFrame.getHeight() : dp(OPEN_SIZE + 8 + (menuOpen ? 600 : 0));
+        int w = rootFrame.getWidth() > 0 ? rootFrame.getWidth() : panelWidth;
+        int h = rootFrame.getHeight() > 0 ? rootFrame.getHeight() : dp(OPEN_SIZE + 10 + (menuOpen ? 400 : 0));
         vmParams.x = Math.max(0, Math.min(vmParams.x, dm.widthPixels - w));
         vmParams.y = Math.max(0, Math.min(vmParams.y, dm.heightPixels - h));
     }
@@ -1159,11 +913,7 @@ public class Menu {
     private void expandMenu() {
         menuOpen = true;
         mExpandedContainer.setVisibility(View.VISIBLE);
-        mExpandedContainer.setAlpha(0f);
-        mExpandedContainer.setScaleX(0.94f);
-        mExpandedContainer.setScaleY(0.94f);
-        mExpandedContainer.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
-        openButton.setTextColor(ACCENT_2);
+        openButton.setTextColor(RED);
         rootFrame.post(new Runnable() {
             public void run() {
                 clampPosition();
@@ -1172,16 +922,11 @@ public class Menu {
                 }
             }
         });
-        updateStatus();
     }
 
     private void collapseMenu() {
         menuOpen = false;
-        mExpandedContainer.animate().alpha(0f).scaleX(0.94f).scaleY(0.94f).setDuration(140).withEndAction(new Runnable() {
-            public void run() {
-                if (!menuOpen) mExpandedContainer.setVisibility(View.GONE);
-            }
-        }).start();
+        mExpandedContainer.setVisibility(View.GONE);
         openButton.setTextColor(ACCENT);
         clampPosition();
         if (mWindowManager != null && vmParams != null) {
@@ -1213,7 +958,7 @@ public class Menu {
                 return;
             }
             vmParams = new WindowManager.LayoutParams(
-                    dp(MENU_WIDTH),
+                    panelWidth,
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -1225,7 +970,6 @@ public class Menu {
             vmParams.y = dp(72);
             mWindowManager.addView(rootFrame, vmParams);
             attached = true;
-            updateStatus();
         } catch (Throwable t) {
             Log.e(TAG, "attach err", t);
         }
@@ -1233,7 +977,6 @@ public class Menu {
 
     public void onDestroy() {
         stopped = true;
-        handler.removeCallbacks(statusRunnable);
         worker.removeCallbacksAndMessages(null);
         worker.post(new Runnable() {
             public void run() {
@@ -1255,183 +998,5 @@ public class Menu {
         int max;
         String[] options;
         boolean defaultOn;
-    }
-
-    private static class ObsidianSwitch extends View {
-        interface OnChange { void onChange(boolean on); }
-        private boolean checked;
-        private float progress;
-        private ValueAnimator animator;
-        private OnChange listener;
-        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint thumb = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        ObsidianSwitch(Context c) {
-            super(c);
-            setClickable(true);
-        }
-
-        void setOnChangeListener(OnChange l) { listener = l; }
-
-        void setChecked(boolean on, boolean notify, boolean animate) {
-            checked = on;
-            if (animator != null) animator.cancel();
-            if (animate) {
-                animator = ValueAnimator.ofFloat(progress, on ? 1f : 0f);
-                animator.setDuration(200);
-                animator.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-                    public void onAnimationUpdate(ValueAnimator a) {
-                        progress = (Float) a.getAnimatedValue();
-                        invalidate();
-                    }
-                });
-                animator.start();
-            } else {
-                progress = on ? 1f : 0f;
-                invalidate();
-            }
-            if (notify && listener != null) listener.onChange(on);
-        }
-
-        void toggle() { setChecked(!checked, true, true); }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            float w = getWidth(), h = getHeight();
-            if (w <= 0 || h <= 0) return;
-            int off = Color.parseColor("#33334A");
-            int c = Color.rgb(
-                    (int) (Color.red(off) + (Color.red(ACCENT) - Color.red(off)) * progress),
-                    (int) (Color.green(off) + (Color.green(ACCENT) - Color.green(off)) * progress),
-                    (int) (Color.blue(off) + (Color.blue(ACCENT) - Color.blue(off)) * progress));
-            track.setColor(c);
-            float r = h / 2f;
-            canvas.drawRoundRect(0, 0, w, h, r, r, track);
-            float cx = r + (w - 2 * r) * progress;
-            float d = getResources().getDisplayMetrics().density;
-            thumb.setShadowLayer(2 * d, 0, 1 * d, Color.parseColor("#55000000"));
-            thumb.setColor(WHITE);
-            canvas.drawCircle(cx, r, Math.max(1f, r - 2 * d), thumb);
-            thumb.setShadowLayer(0, 0, 0, 0);
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                toggle();
-                return true;
-            }
-            return event.getAction() == MotionEvent.ACTION_DOWN;
-        }
-    }
-
-    private static class ColorWheelView extends View {
-        interface OnChange { void onChange(float hue, float sat, float val); }
-        private float hue = 190f, sat = 1f, val = 1f;
-        private OnChange listener;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int sizePx;
-        private boolean draggingRing;
-        private boolean draggingBox;
-
-        ColorWheelView(Context c, int sizePx) {
-            super(c);
-            this.sizePx = sizePx;
-        }
-
-        void setOnChange(OnChange l) { listener = l; }
-        void setHsv(float h) { hue = h; invalidate(); }
-        void setSatVal(float s, float v) { sat = s; val = v; invalidate(); }
-
-        @Override
-        protected void onMeasure(int wSpec, int hSpec) {
-            setMeasuredDimension(sizePx, sizePx);
-        }
-
-        @Override
-        protected void onDraw(Canvas canvas) {
-            int w = getWidth();
-            if (w <= 0) return;
-            float r = w / 2f;
-            float ringWidth = w * 0.13f;
-            float boxInset = ringWidth + w * 0.04f;
-            float boxSize = w - 2 * boxInset;
-            int pure = Color.HSVToColor(new float[]{hue, 1f, 1f});
-
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(ringWidth);
-            for (int i = 0; i < 360; i += 2) {
-                paint.setColor(Color.HSVToColor(new float[]{i, 1f, 1f}));
-                canvas.drawArc(ringWidth / 2, ringWidth / 2, w - ringWidth / 2, w - ringWidth / 2, i, 2.5f, false, paint);
-            }
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(null);
-            paint.setColor(pure);
-            canvas.drawRect(boxInset, boxInset, boxInset + boxSize, boxInset + boxSize, paint);
-            paint.setShader(new LinearGradient(boxInset, 0, boxInset + boxSize, 0, WHITE, Color.TRANSPARENT, Shader.TileMode.CLAMP));
-            canvas.drawRect(boxInset, boxInset, boxInset + boxSize, boxInset + boxSize, paint);
-            paint.setShader(new LinearGradient(0, boxInset, 0, boxInset + boxSize, Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP));
-            canvas.drawRect(boxInset, boxInset, boxInset + boxSize, boxInset + boxSize, paint);
-            paint.setShader(null);
-
-            float bx = boxInset + sat * boxSize;
-            float by = boxInset + (1f - val) * boxSize;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3f);
-            paint.setColor(WHITE);
-            canvas.drawCircle(bx, by, w * 0.035f, paint);
-            paint.setStrokeWidth(2f);
-            paint.setColor(Color.BLACK);
-            canvas.drawCircle(bx, by, w * 0.035f + 2f, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.HSVToColor(new float[]{hue, sat, val}));
-            canvas.drawCircle(bx, by, w * 0.028f, paint);
-
-            double rad = Math.toRadians(hue - 90);
-            float hx = r + (float) Math.cos(rad) * (r - ringWidth / 2);
-            float hy = r + (float) Math.sin(rad) * (r - ringWidth / 2);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(3f);
-            paint.setColor(WHITE);
-            canvas.drawCircle(hx, hy, w * 0.032f, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Color.HSVToColor(new float[]{hue, 1f, 1f}));
-            canvas.drawCircle(hx, hy, w * 0.024f, paint);
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent event) {
-            int w = getWidth();
-            if (w <= 0) return true;
-            float x = event.getX(), y = event.getY();
-            float cx = w / 2f, cy = w / 2f;
-            float dist = (float) Math.hypot(x - cx, y - cy);
-            float ringWidth = w * 0.13f;
-            float boxInset = ringWidth + w * 0.04f;
-            float boxSize = w - 2 * boxInset;
-            int action = event.getAction();
-            if (action == MotionEvent.ACTION_DOWN) {
-                draggingRing = dist >= boxInset * 0.92f;
-                draggingBox = !draggingRing;
-            }
-            if (action == MotionEvent.ACTION_CANCEL) {
-                draggingRing = false;
-                draggingBox = false;
-                return true;
-            }
-            if (draggingRing) {
-                hue = ((float) Math.toDegrees(Math.atan2(y - cy, x - cx)) + 450f) % 360f;
-            } else if (draggingBox) {
-                sat = Math.max(0f, Math.min(1f, (x - boxInset) / boxSize));
-                val = Math.max(0f, Math.min(1f, 1f - (y - boxInset) / boxSize));
-            }
-            if (action == MotionEvent.ACTION_UP) {
-                draggingRing = false;
-                draggingBox = false;
-            }
-            invalidate();
-            if (listener != null) listener.onChange(hue, sat, val);
-            return true;
-        }
     }
 }
