@@ -4,8 +4,6 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
-#include <poll.h>
-#include <sys/time.h>
 
 bool InjectClientSocket::Create() {
     sockfd = socket(AF_UNIX, SOCK_STREAM, 0);
@@ -15,11 +13,6 @@ bool InjectClientSocket::Create() {
         if (flags >= 0) {
             fcntl(sockfd, F_SETFD, flags | FD_CLOEXEC);
         }
-        timeval timeout{};
-        timeout.tv_sec = 0;
-        timeout.tv_usec = 500000;
-        setsockopt(sockfd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
-        setsockopt(sockfd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
     }
     return created;
 }
@@ -33,27 +26,7 @@ bool InjectClientSocket::Connect() {
     addr_.sun_path[0] = '\0';
     memcpy(addr_.sun_path + 1, INJECT_SOCKET_NAME, sizeof(INJECT_SOCKET_NAME) - 1);
     socklen_t length = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + sizeof(INJECT_SOCKET_NAME));
-    int flags = fcntl(sockfd, F_GETFL);
-    if (flags >= 0) {
-        fcntl(sockfd, F_SETFL, flags | O_NONBLOCK);
-    }
-    int result = connect(sockfd, reinterpret_cast<sockaddr *>(&addr_), length);
-    if (result < 0 && errno == EINPROGRESS) {
-        pollfd pfd{};
-        pfd.fd = sockfd;
-        pfd.events = POLLOUT;
-        if (poll(&pfd, 1, 500) > 0) {
-            int err = 0;
-            socklen_t errLen = sizeof(err);
-            if (getsockopt(sockfd, SOL_SOCKET, SO_ERROR, &err, &errLen) == 0 && err == 0) {
-                result = 0;
-            }
-        }
-    }
-    if (flags >= 0) {
-        fcntl(sockfd, F_SETFL, flags);
-    }
-    if (result < 0) {
+    if (connect(sockfd, reinterpret_cast<sockaddr *>(&addr_), length) < 0) {
         Close();
         return false;
     }
