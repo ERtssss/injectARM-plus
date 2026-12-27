@@ -93,6 +93,7 @@ public class Menu {
     private LinearLayout header;
     private TextView statusBadge;
     private LinearLayout contentColumn;
+    private ScrollView mScrollView;
     private TextView shaderLabel;
     private int activeCategory = 0;
     private int panelWidth;
@@ -150,9 +151,7 @@ public class Menu {
         Preferences.zc01 = context;
         prefs = context.getApplicationContext().getSharedPreferences(
                 context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
-        DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-        panelWidth = Math.min(dm.widthPixels - dp(16), dp(340));
-        scrollHeight = Math.max(dp(180), Math.min(dm.heightPixels - dp(190), dp(460)));
+        applySize();
         String[] list;
         try {
             list = GetFeatureList();
@@ -200,6 +199,31 @@ public class Menu {
         return Math.round(v * ctx.getResources().getDisplayMetrics().density);
     }
 
+    private void applySize() {
+        DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        panelWidth = Math.min((int) (dm.widthPixels * 0.24f), dp(250));
+        panelWidth = Math.max(dp(170), Math.min(panelWidth, dm.widthPixels - dp(16)));
+        int maxPanelH = Math.min((int) (dm.heightPixels * 0.42f), dp(300));
+        maxPanelH = Math.min(maxPanelH, dm.heightPixels - dp(16));
+        scrollHeight = Math.max(dp(56), maxPanelH - dp(82));
+        if (mExpandedContainer != null) {
+            ViewGroup.LayoutParams lp = mExpandedContainer.getLayoutParams();
+            if (lp instanceof FrameLayout.LayoutParams) {
+                ((FrameLayout.LayoutParams) lp).width = panelWidth;
+            } else if (lp != null) {
+                lp.width = panelWidth;
+                mExpandedContainer.setLayoutParams(lp);
+            }
+        }
+        if (mScrollView != null) {
+            ViewGroup.LayoutParams lp = mScrollView.getLayoutParams();
+            if (lp != null) {
+                lp.height = scrollHeight;
+                mScrollView.setLayoutParams(lp);
+            }
+        }
+    }
+
     private GradientDrawable rounded(int fill, float radius, int strokeColor, int strokeWidth) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
@@ -245,14 +269,15 @@ public class Menu {
 
         buildHeader();
         buildTabs();
-        ScrollView scroll = new ScrollView(ctx);
-        scroll.setVerticalScrollBarEnabled(false);
+        mScrollView = new ScrollView(ctx);
+        mScrollView.setVerticalScrollBarEnabled(false);
         contentColumn = new LinearLayout(ctx);
         contentColumn.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(contentColumn, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        mExpandedContainer.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, scrollHeight));
+        mScrollView.addView(contentColumn, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        mExpandedContainer.addView(mScrollView, new LinearLayout.LayoutParams(MATCH_PARENT, scrollHeight));
         mExpandedContainer.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
         buildFooter();
+        applySize();
 
         View.OnTouchListener drag = dragTouch();
         openButton.setOnTouchListener(drag);
@@ -266,12 +291,12 @@ public class Menu {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setBackgroundColor(HEADER);
-        header.setPadding(dp(10), dp(8), dp(8), dp(8));
+        header.setPadding(dp(9), dp(5), dp(7), dp(5));
 
         LinearLayout titles = new LinearLayout(ctx);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = label("OBSIDIAN", 15f, ACCENT, true);
-        TextView sub = label("INJECTARM+ MOD MENU", 8.5f, MUTED, false);
+        TextView title = label("OBSIDIAN", 13f, ACCENT, true);
+        TextView sub = label("INJECTARM+ MOD MENU", 7.5f, MUTED, false);
         titles.addView(title);
         titles.addView(sub);
         header.addView(titles, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
@@ -304,7 +329,7 @@ public class Menu {
             final int idx = i;
             TextView tab = label(CATEGORIES[i], 8.5f, MUTED, true);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(1), dp(8), dp(1), dp(8));
+            tab.setPadding(dp(1), dp(5), dp(1), dp(5));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
             tab.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { selectCategory(idx); }
@@ -329,7 +354,7 @@ public class Menu {
     private TextView footerButton(String text, final int action) {
         TextView tv = label(text, 9.5f, ACCENT, true);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(4), dp(7), dp(4), dp(7));
+        tv.setPadding(dp(4), dp(4), dp(4), dp(4));
         tv.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { handleButton(action); }
         });
@@ -496,7 +521,7 @@ public class Menu {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(10), dp(8), dp(10), dp(8));
+        row.setPadding(dp(9), dp(5), dp(9), dp(5));
         return row;
     }
 
@@ -526,7 +551,7 @@ public class Menu {
         final int span = def.max - def.min;
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(10), dp(7), dp(10), dp(5));
+        row.setPadding(dp(9), dp(5), dp(9), dp(4));
 
         LinearLayout top = new LinearLayout(ctx);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -911,6 +936,7 @@ public class Menu {
     }
 
     private void expandMenu() {
+        applySize();
         menuOpen = true;
         mExpandedContainer.setVisibility(View.VISIBLE);
         openButton.setTextColor(RED);
@@ -951,14 +977,17 @@ public class Menu {
 
     private void attach(int type) {
         try {
+            applySize();
             mWindowManager = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
             if (attached && vmParams != null) {
                 vmParams.type = type;
+                vmParams.width = panelWidth;
+                clampPosition();
                 mWindowManager.updateViewLayout(rootFrame, vmParams);
                 return;
             }
             vmParams = new WindowManager.LayoutParams(
-                    panelWidth,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
                     WindowManager.LayoutParams.WRAP_CONTENT,
                     type,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -966,8 +995,8 @@ public class Menu {
                     PixelFormat.TRANSLUCENT
             );
             vmParams.gravity = Gravity.TOP | Gravity.START;
-            vmParams.x = 8;
-            vmParams.y = dp(72);
+            vmParams.x = dp(8);
+            vmParams.y = dp(12);
             mWindowManager.addView(rootFrame, vmParams);
             attached = true;
         } catch (Throwable t) {
