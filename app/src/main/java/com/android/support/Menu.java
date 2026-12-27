@@ -45,14 +45,15 @@ public class Menu {
     public static final String TAG = "Mod_Menu";
 
     static final int ACCENT = Color.parseColor("#00D9FF");
+    static final int ACCENT_DARK = Color.parseColor("#152834");
     static final int GREEN = Color.parseColor("#30D158");
     static final int RED = Color.parseColor("#FF453A");
     static final int WHITE = Color.parseColor("#FFFFFF");
-    static final int BG = Color.parseColor("#F20A0A10");
+    static final int BG = Color.parseColor("#F40B0B12");
     static final int HEADER = Color.parseColor("#FF141422");
-    static final int TEXT = Color.parseColor("#E8E8F0");
-    static final int MUTED = Color.parseColor("#8E8E99");
-    static final int BORDER = Color.parseColor("#28283A");
+    static final int TEXT = Color.parseColor("#EEF0F8");
+    static final int MUTED = Color.parseColor("#8E8E9F");
+    static final int BORDER = Color.parseColor("#2A2A3E");
 
     static final int OPEN_SIZE = 46;
     static final String[] CATEGORIES = {"COMBAT", "VISUALS", "CHAMS", "WEAPONS", "MOVE", "PLAYER"};
@@ -187,11 +188,11 @@ public class Menu {
 
     private void applySize() {
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-        panelWidth = Math.min((int) (dm.widthPixels * 0.30f), dp(320));
-        panelWidth = Math.max(dp(220), Math.min(panelWidth, dm.widthPixels - dp(20)));
-        int maxPanelH = Math.min((int) (dm.heightPixels * 0.58f), dp(420));
+        panelWidth = Math.min((int) (dm.widthPixels * 0.34f), dp(340));
+        panelWidth = Math.max(dp(240), Math.min(panelWidth, dm.widthPixels - dp(20)));
+        int maxPanelH = Math.min((int) (dm.heightPixels * 0.68f), dp(480));
         maxPanelH = Math.min(maxPanelH, dm.heightPixels - dp(16));
-        scrollHeight = Math.max(dp(90), maxPanelH - dp(82));
+        scrollHeight = Math.max(dp(100), maxPanelH - dp(92));
         if (mExpandedContainer != null) {
             ViewGroup.LayoutParams lp = mExpandedContainer.getLayoutParams();
             if (lp instanceof FrameLayout.LayoutParams) {
@@ -247,7 +248,8 @@ public class Menu {
 
         mExpandedContainer = new LinearLayout(ctx);
         mExpandedContainer.setOrientation(LinearLayout.VERTICAL);
-        mExpandedContainer.setBackground(rounded(BG, 10, BORDER, 1));
+        mExpandedContainer.setBackground(rounded(BG, 12, BORDER, 1));
+        mExpandedContainer.setElevation(dp(8));
         mExpandedContainer.setVisibility(View.GONE);
         FrameLayout.LayoutParams ep = new FrameLayout.LayoutParams(panelWidth, WRAP_CONTENT);
         ep.topMargin = dp(OPEN_SIZE + 6);
@@ -275,17 +277,22 @@ public class Menu {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setBackgroundColor(HEADER);
-        header.setPadding(dp(9), dp(6), dp(7), dp(6));
+        header.setPadding(dp(10), dp(8), dp(8), dp(8));
+
+        View accentBar = new View(ctx);
+        accentBar.setBackgroundColor(ACCENT);
+        header.addView(accentBar, new LinearLayout.LayoutParams(dp(3), dp(28)));
 
         LinearLayout titles = new LinearLayout(ctx);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = label("OBSIDIAN", 13f, ACCENT, true);
-        TextView sub = label("INJECTARM+ MOD MENU", 7.5f, MUTED, false);
+        titles.setPadding(dp(9), 0, 0, 0);
+        TextView title = label("OBSIDIAN", 15f, ACCENT, true);
+        TextView sub = label("INJECTARM+ MOD MENU", 8.5f, MUTED, false);
         titles.addView(title);
         titles.addView(sub);
         header.addView(titles, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
-        TextView close = label("✕", 16f, MUTED, true);
+        TextView close = label("✕", 17f, MUTED, true);
         close.setPadding(dp(8), 0, dp(4), 0);
         close.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { collapseMenu(); }
@@ -307,9 +314,9 @@ public class Menu {
         tabs.setBackgroundColor(HEADER);
         for (int i = 0; i < CATEGORIES.length; i++) {
             final int idx = i;
-            TextView tab = label(CATEGORIES[i], 8.5f, MUTED, true);
+            TextView tab = label(CATEGORIES[i], 9f, MUTED, true);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(1), dp(5), dp(1), dp(5));
+            tab.setPadding(dp(1), dp(7), dp(1), dp(7));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f);
             tab.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { selectCategory(idx); }
@@ -325,9 +332,14 @@ public class Menu {
 
     private void selectCategory(int category) {
         activeCategory = category;
+        GradientDrawable underline = new GradientDrawable();
+        underline.setColor(ACCENT);
+        underline.setSize(0, dp(2));
         for (int i = 0; i < navButtons.length; i++) {
-            navButtons[i].setTextColor(i == category ? ACCENT : MUTED);
-            navButtons[i].setBackgroundColor(i == category ? Color.parseColor("#1A2636") : Color.TRANSPARENT);
+            boolean active = i == category;
+            navButtons[i].setTextColor(active ? ACCENT : MUTED);
+            navButtons[i].setBackgroundColor(active ? ACCENT_DARK : Color.TRANSPARENT);
+            navButtons[i].setCompoundDrawables(null, null, null, active ? underline : null);
         }
         contentColumn.removeAllViews();
         shaderLabel = null;
@@ -476,13 +488,13 @@ public class Menu {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(9), dp(5), dp(9), dp(5));
+        row.setPadding(dp(11), dp(7), dp(11), dp(7));
         return row;
     }
 
     private void addSwitch(final FeatureDef def) {
         LinearLayout row = row();
-        row.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        row.addView(label(def.name, 13f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
         final Switch sw = new Switch(ctx);
         sw.setThumbTintList(new ColorStateList(
                 new int[][]{{android.R.attr.state_checked}, {}},
@@ -506,13 +518,15 @@ public class Menu {
         final int span = def.max - def.min;
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(9), dp(5), dp(9), dp(4));
+        row.setPadding(dp(11), dp(6), dp(11), dp(6));
 
         LinearLayout top = new LinearLayout(ctx);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        top.addView(label(def.name, 13f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
         final TextView val = label(String.valueOf(value), 12f, ACCENT, true);
         val.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        val.setBackground(rounded(ACCENT_DARK, 4, BORDER, 1));
+        val.setPadding(dp(6), dp(1), dp(6), dp(1));
         top.addView(val);
         row.addView(top);
 
@@ -566,9 +580,10 @@ public class Menu {
         final List<String> options = new ArrayList<>();
         for (String o : def.options) options.add(o);
         final LinearLayout row = row();
-        row.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        final TextView val = label(options.get((Integer) currentValue(def.id)), 12f, ACCENT, false);
-        val.setPadding(dp(6), 0, 0, 0);
+        row.addView(label(def.name, 13f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        final TextView val = label(options.get((Integer) currentValue(def.id)), 12f, ACCENT, true);
+        val.setBackground(rounded(ACCENT_DARK, 4, BORDER, 1));
+        val.setPadding(dp(8), dp(2), dp(8), dp(2));
         row.addView(val);
         row.addView(label("▾", 12f, MUTED, false));
         final int[] selected = {(Integer) currentValue(def.id)};
@@ -600,15 +615,15 @@ public class Menu {
     private void addColorRow(final FeatureDef def) {
         int rgb = ((Integer) currentValue(def.id)) & 0xFFFFFF;
         final LinearLayout row = row();
-        row.addView(label(def.name, 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        row.addView(label(def.name, 13f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
         final TextView hex = label(String.format("#%02X%02X%02X", (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF),
-                10f, MUTED, false);
+                10.5f, MUTED, false);
         hex.setTypeface(android.graphics.Typeface.MONOSPACE);
         hex.setPadding(0, 0, dp(8), 0);
         row.addView(hex);
         final View swatch = new View(ctx);
-        swatch.setBackground(rounded(0xFF000000 | rgb, 4, BORDER, 1));
-        row.addView(swatch, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        swatch.setBackground(rounded(0xFF000000 | rgb, 5, BORDER, 1));
+        row.addView(swatch, new LinearLayout.LayoutParams(dp(26), dp(26)));
         row.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { showColorDialog(def, swatch, hex); }
         });
@@ -624,8 +639,10 @@ public class Menu {
 
     private void addShaderSelector() {
         final LinearLayout row = row();
-        row.addView(label("GL shader", 12.5f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        shaderLabel = label("Auto", 11.5f, ACCENT, false);
+        row.addView(label("GL shader", 13f, TEXT, false), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
+        shaderLabel = label("Auto", 11.5f, ACCENT, true);
+        shaderLabel.setBackground(rounded(ACCENT_DARK, 4, BORDER, 1));
+        shaderLabel.setPadding(dp(8), dp(2), dp(8), dp(2));
         row.addView(shaderLabel);
         final List<String> items = getGlShaderItems();
         shaderLabel.setText(items.get(glShaderIndex(items)) + " (" + (items.size() - 1) + ")");
