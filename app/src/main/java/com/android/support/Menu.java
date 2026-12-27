@@ -91,7 +91,6 @@ public class Menu {
     private LinearLayout mExpandedContainer;
     private TextView openButton;
     private LinearLayout header;
-    private TextView statusBadge;
     private LinearLayout contentColumn;
     private ScrollView mScrollView;
     private TextView shaderLabel;
@@ -113,10 +112,8 @@ public class Menu {
         public void run() {
             if (stopped) return;
             final boolean connected;
-            final boolean lib;
             try {
                 connected = IsConnected();
-                lib = IsGameLibLoaded();
             } catch (Throwable t) {
                 worker.postDelayed(this, 1500);
                 return;
@@ -127,9 +124,6 @@ public class Menu {
             } else if (!connected) {
                 wasConnected = false;
             }
-            ui.post(new Runnable() {
-                public void run() { applyStatus(connected, lib); }
-            });
             if (activeCategory == 2 && menuOpen) {
                 final List<String> items = getGlShaderItems();
                 ui.post(new Runnable() {
@@ -187,25 +181,17 @@ public class Menu {
         InitServer();
     }
 
-    public String getLogsSafe() {
-        try {
-            return top.niunaijun.blackbox.core.NativeCore.getLogs();
-        } catch (Throwable t) {
-            return "log err: " + t;
-        }
-    }
-
     private int dp(float v) {
         return Math.round(v * ctx.getResources().getDisplayMetrics().density);
     }
 
     private void applySize() {
         DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-        panelWidth = Math.min((int) (dm.widthPixels * 0.24f), dp(250));
-        panelWidth = Math.max(dp(170), Math.min(panelWidth, dm.widthPixels - dp(16)));
-        int maxPanelH = Math.min((int) (dm.heightPixels * 0.42f), dp(300));
+        panelWidth = Math.min((int) (dm.widthPixels * 0.30f), dp(320));
+        panelWidth = Math.max(dp(220), Math.min(panelWidth, dm.widthPixels - dp(20)));
+        int maxPanelH = Math.min((int) (dm.heightPixels * 0.58f), dp(420));
         maxPanelH = Math.min(maxPanelH, dm.heightPixels - dp(16));
-        scrollHeight = Math.max(dp(56), maxPanelH - dp(82));
+        scrollHeight = Math.max(dp(90), maxPanelH - dp(82));
         if (mExpandedContainer != null) {
             ViewGroup.LayoutParams lp = mExpandedContainer.getLayoutParams();
             if (lp instanceof FrameLayout.LayoutParams) {
@@ -275,8 +261,6 @@ public class Menu {
         contentColumn.setOrientation(LinearLayout.VERTICAL);
         mScrollView.addView(contentColumn, new ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
         mExpandedContainer.addView(mScrollView, new LinearLayout.LayoutParams(MATCH_PARENT, scrollHeight));
-        mExpandedContainer.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
-        buildFooter();
         applySize();
 
         View.OnTouchListener drag = dragTouch();
@@ -291,7 +275,7 @@ public class Menu {
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setBackgroundColor(HEADER);
-        header.setPadding(dp(9), dp(5), dp(7), dp(5));
+        header.setPadding(dp(9), dp(6), dp(7), dp(6));
 
         LinearLayout titles = new LinearLayout(ctx);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -301,11 +285,7 @@ public class Menu {
         titles.addView(sub);
         header.addView(titles, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
 
-        statusBadge = label("WAIT", 9f, MUTED, true);
-        statusBadge.setPadding(dp(6), dp(3), dp(6), dp(3));
-        header.addView(statusBadge);
-
-        TextView close = label("✕", 15f, MUTED, true);
+        TextView close = label("✕", 16f, MUTED, true);
         close.setPadding(dp(8), 0, dp(4), 0);
         close.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { collapseMenu(); }
@@ -341,25 +321,7 @@ public class Menu {
         mExpandedContainer.addView(separator(), new LinearLayout.LayoutParams(MATCH_PARENT, dp(1)));
     }
 
-    private void buildFooter() {
-        LinearLayout footer = new LinearLayout(ctx);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setBackgroundColor(HEADER);
-        footer.setPadding(dp(4), dp(2), dp(4), dp(2));
-        footer.addView(footerButton("SHADERS", -300), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        footer.addView(footerButton("LOGS", -302), new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f));
-        mExpandedContainer.addView(footer);
-    }
 
-    private TextView footerButton(String text, final int action) {
-        TextView tv = label(text, 9.5f, ACCENT, true);
-        tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(4), dp(4), dp(4), dp(4));
-        tv.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { handleButton(action); }
-        });
-        return tv;
-    }
 
     private void selectCategory(int category) {
         activeCategory = category;
@@ -381,14 +343,7 @@ public class Menu {
         }
     }
 
-    private void applyStatus(boolean connected, boolean lib) {
-        String text = connected && lib ? "LIVE" : connected ? "LINK" : "WAIT";
-        int color = connected && lib ? GREEN : connected ? ACCENT : MUTED;
-        if (!text.contentEquals(statusBadge.getText())) {
-            statusBadge.setText(text);
-            statusBadge.setTextColor(color);
-        }
-    }
+
 
     private static FeatureDef parseFeature(int id, String raw) {
         String entry = raw;
@@ -665,12 +620,6 @@ public class Menu {
             addShaderSelector();
             return;
         }
-        LinearLayout row = row();
-        row.addView(label(def.name, 12.5f, ACCENT, true));
-        row.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { handleButton(def.id); }
-        });
-        contentColumn.addView(row);
     }
 
     private void addShaderSelector() {
@@ -700,12 +649,6 @@ public class Menu {
         contentColumn.addView(row);
     }
 
-    private void handleButton(int id) {
-        if (id == -300) showTextDialog("GL shader uniforms", getGlShaderItems().toString());
-        else if (id == -301) {}
-        else if (id == -302 || id == -4) showTextDialog("Diagnostics", getLogsSafe());
-    }
-
     private AlertDialog.Builder dialogBuilder() {
         return new AlertDialog.Builder(new ContextThemeWrapper(ctx, android.R.style.Theme_Material_Dialog_Alert));
     }
@@ -720,19 +663,6 @@ public class Menu {
         } catch (Throwable t) {
             Log.e(TAG, "dialog err", t);
         }
-    }
-
-    private void showTextDialog(String title, String body) {
-        TextView tv = label(body == null ? "" : body, 9.5f, TEXT, false);
-        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
-        tv.setPadding(dp(10), dp(10), dp(10), dp(10));
-        ScrollView sv = new ScrollView(ctx);
-        sv.addView(tv);
-        AlertDialog.Builder b = dialogBuilder();
-        b.setTitle(title);
-        b.setView(sv);
-        b.setPositiveButton("Close", null);
-        showDialog(b.create());
     }
 
     private List<String> getGlShaderItems() {
@@ -938,8 +868,8 @@ public class Menu {
     private void expandMenu() {
         applySize();
         menuOpen = true;
+        openButton.setVisibility(View.GONE);
         mExpandedContainer.setVisibility(View.VISIBLE);
-        openButton.setTextColor(RED);
         rootFrame.post(new Runnable() {
             public void run() {
                 clampPosition();
@@ -953,6 +883,7 @@ public class Menu {
     private void collapseMenu() {
         menuOpen = false;
         mExpandedContainer.setVisibility(View.GONE);
+        openButton.setVisibility(View.VISIBLE);
         openButton.setTextColor(ACCENT);
         clampPosition();
         if (mWindowManager != null && vmParams != null) {
